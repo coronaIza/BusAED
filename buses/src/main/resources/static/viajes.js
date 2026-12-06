@@ -26,6 +26,12 @@ const indicadorPagina = document.getElementById("indicadorPagina");
 const btnAnterior = document.getElementById("btnAnterior");
 const btnSiguiente = document.getElementById("btnSiguiente");
 
+function esc(valor) {
+    const d = document.createElement("div");
+    d.textContent = valor == null ? "" : String(valor);
+    return d.innerHTML;
+}
+
 async function tokenCsrf() {
     const respuesta = await fetch("/api/auth/csrf");
     if (!respuesta.ok) {
@@ -70,7 +76,7 @@ async function cargarListas() {
         const [rutasR, busesR, choferesR] = await Promise.all([
             fetch("/api/rutas"),
             fetch("/api/buses"),
-            fetch("/api/choferes") // ruta que filtra rol de los choferes
+            fetch("/api/choferes")
         ]);
         if (!rutasR.ok || !busesR.ok || !choferesR.ok) {
             mostrarMensaje("No se pudieron cargar las rutas, buses o choferes", true);
@@ -78,7 +84,7 @@ async function cargarListas() {
         }
         const rutas = await rutasR.json();
         const buses = await busesR.json();
-        const choferes = await choferesR.json(); // ruta que filtra rol de los choferes
+        const choferes = await choferesR.json();
 
         llenarSelect(campoRuta, rutas,
             function (r) { return r.origen + " → " + r.destino; }, "Ruta");
@@ -86,7 +92,6 @@ async function cargarListas() {
             function (r) { return r.origen + " → " + r.destino; }, "Selecciona una ruta");
         llenarSelect(campoBus, buses.filter(function (b) { return (b.estado || "").toUpperCase() === "ACTIVO"; }),
             function (b) { return b.placa + " - " + b.modelo; }, "Bus");
-        // 3. Llenamos el select directamente con los datos del chofer
         llenarSelect(campoChofer, choferes,
             function (c) { return c.nombre + " " + (c.apellidos || ""); }, "Chofer");
         return true;
@@ -113,6 +118,7 @@ async function cargarViajes(mensajeExito) {
 
         todosLosViajes = await respuesta.json();
         dibujarTabla();
+        await cargarAlertasIncidenciasAdmin();
 
         if (mensajeExito) {
             mostrarMensaje(mensajeExito, false);
@@ -199,7 +205,7 @@ function dibujarTabla() {
             }
 
             fila.appendChild(acciones);
-            tabla.appendChild(fila); // <-- Esta es la línea que inserta la fila en la tabla
+            tabla.appendChild(fila);
         });
     }
 
@@ -272,7 +278,6 @@ async function cambiarEstado(id, estado) {
         });
 
         if (!respuesta.ok) {
-            // Si falló en el servidor, revertimos el cambio en pantalla
             if (viajeLocal) {
                 viajeLocal.estado = estadoAnterior;
                 dibujarTabla();
@@ -321,6 +326,7 @@ function prepararEdicion(viaje) {
     campoHora.value = (viaje.horaSalida || "").substring(0, 5);
     btnGuardar.textContent = "Guardar cambios";
     btnCancelar.hidden = false;
+    formulario.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 function limpiarFormulario() {
@@ -381,7 +387,6 @@ document.getElementById("formAuto").addEventListener("submit", async function (e
         margenDescansoHoras: parseInt(document.getElementById("autoMargen").value) || 2
     };
 
-    // Activar estado de carga y evitar doble clic
     btnGenerar.disabled = true;
     btnGenerar.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Generando...`;
 
@@ -408,11 +413,59 @@ document.getElementById("formAuto").addEventListener("submit", async function (e
     } catch (err) {
         mostrarMensaje("No se pudo conectar con el servidor", true);
     } finally {
-        // Restaurar el botón siempre (haya éxito o error)
         btnGenerar.disabled = false;
         btnGenerar.innerHTML = textoOriginal;
     }
 });
+
+// =========================================================
+// ALERTAS DE INCIDENCIAS Y AUXILIO EN RUTA (desde Portal Chofer)
+// =========================================================
+function reasignarBusDesdeAlerta(idViaje) {
+    const viaje = todosLosViajes.find(v => Number(v.id) === Number(idViaje));
+    if (viaje) {
+        prepararEdicion(viaje);
+        campoBus.focus();
+    }
+}
+
+async function cargarAlertasIncidenciasAdmin() {
+    const contenedor = document.getElementById("alertasIncidenciasAdmin");
+    if (!contenedor) return;
+    try {
+        const resp = await fetch("/api/incidencias");
+        if (!resp.ok) return;
+        const incidencias = await resp.json();
+
+        const urgentes = incidencias
+            .filter(i => (i.descripcion || "").includes("REQUIERE BUS DE AUXILIO"))
+            .reverse()
+            .slice(0, 3);
+
+        if (!urgentes.length) {
+            contenedor.innerHTML = "";
+            return;
+        }
+
+        contenedor.innerHTML = urgentes.map(inc => {
+            const viaje = todosLosViajes.find(v => Number(v.id) === Number(inc.idViaje));
+            const infoViaje = viaje
+                ? `${esc(viaje.origen)} → ${esc(viaje.destino)} (${esc(viaje.fechaSalida)} ${(viaje.horaSalida || "").substring(0, 5)} hrs · Bus actual: ${esc(viaje.placaBus || "-")})`
+                : `Viaje #${inc.idViaje}`;
+
+            return `
+            <div class="alert alert-danger border-danger shadow-sm d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div>
+                    <div class="fw-bold"><i class="bi bi-exclamation-octagon-fill me-1"></i> ALERTA EN RUTA (${esc(inc.tipo)}) — ${infoViaje}</div>
+                    <div class="small">${esc(inc.descripcion)}</div>
+                </div>
+                ${viaje ? `<button type="button" class="btn btn-sm btn-danger fw-bold" onclick="reasignarBusDesdeAlerta(${viaje.id})">
+                    <i class="bi bi-bus-front me-1"></i> Reasignar Bus de Auxilio
+                </button>` : ""}
+            </div>`;
+        }).join("");
+    } catch (_) {}
+}
 
 // Al abrir la página: primero las listas desplegables y luego la tabla de viajes
 cargarListas().then(function () { cargarViajes(); });
