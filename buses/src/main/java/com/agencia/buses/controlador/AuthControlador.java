@@ -88,7 +88,7 @@ public class AuthControlador {
     }
 
     @PostMapping("/registro")
-    public ResponseEntity<?> registrar(@RequestBody RegistroRequest datos) {
+    public ResponseEntity<?> registrar(@RequestBody RegistroRequest datos, Authentication autenticacion) {
         if (datos == null || datos.nombre() == null || datos.nombre().isBlank()
                 || datos.correo() == null || datos.correo().isBlank()
                 || datos.nombre().trim().length() > 100
@@ -104,9 +104,16 @@ public class AuthControlador {
                     .body(Map.of("error", "Ya existe una cuenta con ese correo"));
         }
 
-        String rolAsignado = (datos.rol() != null && !datos.rol().isBlank())
+        String rolSolicitado = (datos.rol() != null && !datos.rol().isBlank())
                             ? datos.rol().trim().toLowerCase(Locale.ROOT)
                             : "cliente";
+        boolean administradorAutenticado = autenticacion != null && autenticacion.getAuthorities().stream()
+                .anyMatch(autoridad -> autoridad.getAuthority().equals("ROLE_ADMIN"));
+        if (!administradorAutenticado && !"cliente".equals(rolSolicitado)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", "Solo un administrador puede crear cuentas internas"));
+        }
+        String rolAsignado = rolSolicitado;
 
         Usuario usuario = new Usuario(correo, passwordEncoder.encode(datos.clave()), datos.nombre().trim(), rolAsignado);
 

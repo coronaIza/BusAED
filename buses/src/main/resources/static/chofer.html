@@ -3,16 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Panel de Chofer | Agencia de Buses</title>
+    <title>Panel de Chofer | YALEMZ</title>
     <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-</head>
+<link rel="stylesheet" href="/css/yalemz-visual.css"></head>
 <body class="bg-light">
     <!-- Navbar -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
         <div class="container">
-            <a class="navbar-brand fw-bold" href="#"><i class="bi bi-bus-front"></i> Portal del Conductor</a>
+            <a class="navbar-brand fw-bold" href="#"><img class="yl-logo" src="/img/imagen_2.png" alt="YALEMZ · Empresa de Transporte"></a>
             <div class="ms-auto d-flex align-items-center">
                 <span id="saludo" class="text-white me-3 fw-bold"></span>
                 <button class="btn btn-outline-light btn-sm" id="btnSalir">
@@ -25,7 +25,7 @@
     <div class="container mt-5">
         <div class="row mb-4">
             <div class="col">
-                <h2 class="fw-bold">Mis Tareas Asignadas</h2>
+                <p class="yl-label">PORTAL DEL CONDUCTOR</p><h1>Tu ruta, bajo control</h1>
                 <p class="text-muted">Selecciona una acción para gestionar tu ruta actual.</p>
             </div>
         </div>
@@ -45,7 +45,7 @@
                 <div class="card h-100 border-0 shadow-sm text-center p-4 hover-effect">
                     <i class="bi bi-person-check text-success fs-1 mb-3"></i>
                     <h5 class="card-title">Validar Pasajeros</h5>
-                    <button class="btn btn-success mt-auto w-100">Iniciar Revisión</button>
+                    <button id="btnValidarPasajeros" class="btn btn-success mt-auto w-100">Iniciar Revisión</button>
                 </div>
             </div>
 
@@ -63,12 +63,25 @@
                 <div class="card h-100 border-0 shadow-sm text-center p-4 hover-effect">
                     <i class="bi bi-exclamation-triangle text-danger fs-1 mb-3"></i>
                     <h5 class="card-title">Reportar Incidencia</h5>
-                    <button class="btn btn-danger mt-auto w-100">Crear Reporte</button>
+                    <button id="btnIncidencia" class="btn btn-danger mt-auto w-100">Crear Reporte</button>
                 </div>
             </div>
         </div>
 
         <!-- ========================================================================= -->
+        <div class="row mt-4 d-none" id="panelChoferExtra">
+          <div class="col-lg-6 d-none" id="panelPasajeros">
+            <div class="card border-0 shadow-sm"><div class="card-header bg-dark text-white fw-bold">Pasajeros del viaje seleccionado</div><div class="card-body" id="listaPasajeros"></div></div>
+          </div>
+          <div class="col-lg-6 d-none" id="panelIncidencias">
+            <div class="card border-0 shadow-sm"><div class="card-header bg-dark text-white fw-bold">Reportar incidencia o avería</div>
+              <div class="card-body"><div class="mb-2"><label class="form-label" for="incidenciaViaje">Viaje</label><select id="incidenciaViaje" class="form-select"></select></div>
+              <div class="mb-2"><label class="form-label" for="tipoIncidencia">Tipo</label><select id="tipoIncidencia" class="form-select"><option>Avería</option><option>Incidencia de tráfico</option><option>Accidente</option><option>Otro</option></select></div>
+              <div class="mb-2"><label class="form-label" for="descripcionIncidencia">Descripción</label><textarea id="descripcionIncidencia" class="form-control"></textarea></div>
+              <div id="avisoIncidencia" class="alert d-none" role="alert"></div>
+              <button id="guardarIncidencia" class="btn btn-danger w-100">Enviar reporte</button></div></div>
+          </div>
+        </div>
         <!-- CONTENEDOR DINÁMICO: Hoja de Ruta y Registro de Viaje (Oculto por defecto) -->
         <!-- ========================================================================= -->
         <div class="mt-5 mb-5" id="seccionHojaRuta" style="display: none;">
@@ -108,5 +121,5 @@
         .hover-effect { transition: transform 0.2s ease, box-shadow 0.2s ease; }
         .hover-effect:hover { transform: translateY(-5px); box-shadow: 0 .5rem 1rem rgba(0,0,0,.15)!important; cursor: pointer;}
     </style>
-</body>
+<footer class="yl-footer">YALEMZ · Empresa de Transporte</footer></body>
 </html>

@@ -2,6 +2,8 @@ package com.agencia.buses.modelo;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.LocalDateTime;
+import java.math.BigDecimal;
 
 // Modelo Viaje: una salida concreta (ruta + bus + chofer + fecha y hora).
 //
@@ -24,6 +26,10 @@ public class Viaje {
     private String destino;
     private String placaBus;
     private String nombreChofer;
+    private LocalDateTime horaInicioReal;
+    private LocalDateTime horaFinReal;
+    private BigDecimal precio;
+    private BigDecimal duracionHoras;
 
     public Viaje() {}
 
@@ -59,4 +65,13 @@ public class Viaje {
 
     public String getNombreChofer() { return nombreChofer; }
     public void setNombreChofer(String nombreChofer) { this.nombreChofer = nombreChofer; }
+
+    public LocalDateTime getHoraInicioReal() { return horaInicioReal; }
+    public void setHoraInicioReal(LocalDateTime horaInicioReal) { this.horaInicioReal = horaInicioReal; }
+    public LocalDateTime getHoraFinReal() { return horaFinReal; }
+    public void setHoraFinReal(LocalDateTime horaFinReal) { this.horaFinReal = horaFinReal; }
+    public BigDecimal getPrecio() { return precio; }
+    public void setPrecio(BigDecimal precio) { this.precio = precio; }
+    public BigDecimal getDuracionHoras() { return duracionHoras; }
+    public void setDuracionHoras(BigDecimal duracionHoras) { this.duracionHoras = duracionHoras; }
 }

@@ -4,122 +4,56 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Reservas de pasajes</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
     <style>
-        body {
-            font-family: Arial, sans-serif;
-            max-width: 1000px;
-            margin: 24px auto;
-            padding: 0 16px;
-            color: #17324d;
-        }
-        header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 16px;
-            margin-bottom: 16px;
-        }
-        .grupo {
-            display: flex;
-            gap: 12px;
-            align-items: center;
-            flex-wrap: wrap;
-            margin-bottom: 16px;
-        }
-        select, button {
-            padding: 8px 10px;
-        }
-        #grillaAsientos {
-            display: grid;
-            grid-template-columns: repeat(6, minmax(48px, 1fr));
-            gap: 10px;
-            margin: 20px 0;
-        }
-        .asiento {
-            border: 1px solid #b7c8d6;
-            background: #eaf6ea;
-            color: #1d5a2d;
-            border-radius: 6px;
-            cursor: pointer;
-            padding: 10px 0;
-        }
-        .asiento.ocupado {
-            background: #f3d7d7;
-            color: #7d2c2c;
-            border-color: #d59f9f;
-            cursor: not-allowed;
-        }
-        .asiento.seleccionado {
-            background: #dfeafc;
-            border-color: #7ba0d8;
-            color: #153f82;
-        }
-        .resumen {
-            margin-top: 20px;
-        }
-        #mensaje {
-            min-height: 22px;
-            font-weight: bold;
-        }
-        .ok { color: green; }
-        .error { color: red; }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 16px;
-        }
-        th, td {
-            border: 1px solid #d7e0e8;
-            padding: 10px;
-            text-align: left;
-        }
-        th {
-            background: #edf4fa;
-        }
+        #grillaAsientos { display:grid; grid-template-columns:repeat(10,38px); gap:6px; justify-content:start; }
+        .asiento { width:38px; height:34px; padding:0; border-radius:6px; border:1px solid #b7c8d6; background:#eaf6ea; color:#1d5a2d; }
+        .asiento.ocupado { background:#dc3545; color:white; cursor:not-allowed; }
+        .asiento.seleccionado { background:#0d6efd; color:white; box-shadow:0 0 0 3px rgba(13,110,253,.2); }
+        .asiento.bloqueado { background:#343a40; color:white; cursor:not-allowed; }
+        .pasillo, .puerta { display:none; }
+        @media(max-width:576px) { #grillaAsientos { grid-template-columns:repeat(5,38px); } }
     </style>
-</head>
+<link rel="stylesheet" href="/css/yalemz-visual.css"></head>
 <body>
-    <header>
-        <div>
-            <h1>Reservas de pasajes</h1>
-            <p>Selecciona un viaje y el asiento disponible.</p>
+    <nav class="navbar navbar-dark bg-primary shadow-sm">
+      <div class="container"><a class="navbar-brand fw-bold" href="/pasajero.html"><img class="yl-logo" src="/img/imagen_2.png" alt="YALEMZ · Empresa de Transporte"></a><button id="btnSalir" class="btn btn-outline-light btn-sm"><i class="bi bi-box-arrow-right"></i> Cerrar sesión</button></div>
+    </nav>
+    <main class="container my-4"><header class="yl-heading"><p class="yl-label">RESERVA TU VIAJE</p><h1>Elige dónde viajar</h1><p class="yl-caption">Selecciona un viaje y consulta sus asientos disponibles.</p></header>
+      <div id="mensaje" class="alert d-none" role="status" aria-live="polite"></div>
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body row g-3 align-items-end">
+          <div class="col-lg-8"><label class="form-label fw-bold" for="viaje">Viaje</label><select id="viaje" class="form-select"></select></div>
+            <div class="col-lg-4"><a href="/pasajero.html" class="btn btn-outline-primary w-100"><i class="bi bi-arrow-left"></i> Volver a viajes disponibles</a></div>
         </div>
-        <div>
-            <a href="/pasajero.html">Volver a viajes</a>
-            <button id="btnSalir" type="button">Cerrar sesión</button>
+      </div>
+      <div class="row g-4">
+        <div class="col-lg-8">
+          <div class="card border-0 shadow-sm">
+            <div class="card-body">
+              <div class="d-flex flex-wrap gap-3 mb-3 small">
+                <span><i class="bi bi-square-fill text-success"></i> Disponible</span><span><i class="bi bi-square-fill text-secondary"></i> Ocupado</span><span><i class="bi bi-square-fill text-danger"></i> Seleccionado</span><span><i class="bi bi-square-fill text-dark"></i> Bloqueado</span>
+              </div>
+              <div class="yl-bus-frame"><div class="yl-cab"><span>Frente del autobús</span><span>◉ Conductor</span></div><div id="grillaAsientos" aria-label="Mapa de asientos disponibles"></div><div class="yl-seat-legend"><span>Disponible</span><span>Ocupado</span><span>Seleccionado</span></div></div>
+            </div>
+          </div>
         </div>
-    </header>
-
-    <div class="grupo">
-        <label for="viaje">Viaje:</label>
-        <select id="viaje"></select>
-        <button id="btnCargarAsientos" type="button">Consultar disponibilidad</button>
-    </div>
-
-    <p id="mensaje"></p>
-
-    <div class="resumen">
-        <strong>Asiento seleccionado:</strong> <span id="asientoSeleccionado">Ninguno</span>
-    </div>
-
-    <div id="grillaAsientos"></div>
-
-    <button id="btnReservar" type="button">Confirmar reserva</button>
-
-    <h2>Mis reservas</h2>
-    <table>
-        <thead>
-            <tr>
-                <th>Viaje</th>
-                <th>Asiento</th>
-                <th>Estado</th>
-                <th>Fecha reserva</th>
-                <th>Acción</th>
-            </tr>
-        </thead>
-        <tbody id="tablaReservas"></tbody>
-    </table>
-
+        <aside class="col-lg-4">
+          <div class="card border-0 shadow-sm sticky-lg-top">
+            <div class="card-header bg-dark text-white"><i class="bi bi-receipt"></i> Resumen de reserva</div>
+            <div class="card-body">
+              <p id="detalleViaje">Selecciona un viaje.</p>
+              <p>Asiento: <strong id="asientoSeleccionado">Ninguno</strong></p>
+              <button id="btnReservar" class="btn btn-primary w-100" disabled><i class="bi bi-check2-circle"></i> Confirmar reserva</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+      <h2 class="fw-bold mt-5 mb-3">Mis reservas</h2>
+      <div id="tablaReservas" class="row g-3"></div>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/reservas.js"></script>
-</body>
+<footer class="yl-footer">YALEMZ · Empresa de Transporte</footer></body>
 </html>

@@ -13,6 +13,9 @@ public class Reserva {
     private String nombrePasajero;
     private String estado;
     private LocalDateTime fechaReserva;
+    private LocalDateTime fechaPago;
+    private LocalDateTime fechaVencimiento;
+    private String estadoAbordaje;
 
     public Reserva() {
     }
@@ -20,7 +23,7 @@ public class Reserva {
     public Reserva(String pasajero, Integer numeroAsiento) {
         this.nombrePasajero = pasajero;
         this.numeroAsiento = numeroAsiento;
-        this.estado = "CONFIRMADA";
+        this.estado = "RESERVADO";
         this.fechaReserva = LocalDateTime.now();
     }
 
@@ -29,7 +32,7 @@ public class Reserva {
         this.numeroAsiento = numeroAsiento;
         this.correoCliente = correoCliente;
         this.nombrePasajero = nombrePasajero;
-        this.estado = "CONFIRMADA";
+        this.estado = "RESERVADO";
         this.fechaReserva = LocalDateTime.now();
     }
 
@@ -96,4 +99,11 @@ public class Reserva {
     public void setFechaReserva(LocalDateTime fechaReserva) {
         this.fechaReserva = fechaReserva;
     }
+
+    public LocalDateTime getFechaPago() { return fechaPago; }
+    public void setFechaPago(LocalDateTime fechaPago) { this.fechaPago = fechaPago; }
+    public LocalDateTime getFechaVencimiento() { return fechaVencimiento; }
+    public void setFechaVencimiento(LocalDateTime fechaVencimiento) { this.fechaVencimiento = fechaVencimiento; }
+    public String getEstadoAbordaje() { return estadoAbordaje; }
+    public void setEstadoAbordaje(String estadoAbordaje) { this.estadoAbordaje = estadoAbordaje; }
 }

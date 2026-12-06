@@ -16,7 +16,7 @@ public class ViajeDAO implements IViajeDAO {
     // Consulta base con JOIN: así cada viaje trae origen/destino, placa del bus y nombre del chofer.
     private static final String SELECT =
             "SELECT v.id, v.id_ruta, v.id_bus, v.id_chofer, v.fecha_salida, v.hora_salida, v.estado, "
-          + "       r.origen, r.destino, b.placa, c.nombre || ' ' || c.apellidos AS chofer "
+          + "       r.origen, r.destino, r.precio_base, r.duracion_estimada, b.placa, c.nombre || ' ' || c.apellidos AS chofer "
           + "FROM viaje v "
           + "JOIN ruta r   ON r.id = v.id_ruta "
           + "JOIN bus b    ON b.id = v.id_bus "
@@ -194,8 +194,18 @@ public class ViajeDAO implements IViajeDAO {
 
         v.setOrigen(rs.getString("origen"));
         v.setDestino(rs.getString("destino"));
+        v.setPrecio(rs.getBigDecimal("precio_base"));
+        v.setDuracionHoras(convertirDuracion(rs.getString("duracion_estimada")));
         v.setPlacaBus(rs.getString("placa"));
         v.setNombreChofer(rs.getString("chofer"));
         return v;
+    }
+
+    private java.math.BigDecimal convertirDuracion(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        String numero = valor.trim().replaceAll("(?i)\\s*(horas?|hrs?)\\s*$", "").trim();
+        return new java.math.BigDecimal(numero);
     }
 }

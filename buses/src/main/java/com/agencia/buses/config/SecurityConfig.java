@@ -46,7 +46,7 @@ public class SecurityConfig {
             }
 
             String rol = usuario.getRol() == null ? "" : usuario.getRol().trim().toUpperCase(Locale.ROOT);
-            if (!rol.equals("ADMIN") && !rol.equals("CLIENTE") && !rol.equals("CHOFER")) {
+            if (!rol.equals("ADMIN") && !rol.equals("CLIENTE") && !rol.equals("CHOFER") && !rol.equals("TAQUILLERO")) {
                 throw new AuthenticationServiceException("El usuario tiene un rol no válido");
             }
             return User.withUsername(usuario.getCorreo())
@@ -75,27 +75,38 @@ public class SecurityConfig {
         http
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfRepository)
+                        .ignoringRequestMatchers("/api/incidencias/**")
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
                 .securityContext(security -> security.securityContextRepository(securityContextRepository))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/", "/login.html", "/registro.html", "/login.js", "/registro.js",
-                                "/api/auth/csrf", "/api/auth/login", "/api/auth/registro")
+                        .requestMatchers(HttpMethod.PATCH, "/api/ventas/*/pagar").hasAnyRole("TAQUILLERO", "ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/encomiendas/*/pagar").hasAnyRole("TAQUILLERO", "ADMIN")
+                        .requestMatchers("/", "/login.html", "/registro.html", "/login.js", "/registro.js", "/img/**", "/css/**","/api/auth/csrf", "/api/auth/login", "/api/auth/registro")
                         .permitAll()
                         .requestMatchers("/index.html", "/buses.js", "/rutas.html", "/rutas.js",
-                                "/viajes.html", "/viajes.js","/personal.html", "/personal.js").hasRole("ADMIN")
+                                "/viajes.html", "/viajes.js", "/personal.html", "/personal.js",
+                                "/reportes.html", "/reportes.js").hasRole("ADMIN")
                         .requestMatchers("/pasajero.html", "/pasajero.js", "/reservas.html", "/reservas.js")
                         .hasAnyRole("CLIENTE", "ADMIN")
                         .requestMatchers("/chofer.html", "/chofer.js").hasRole("CHOFER")
+                        .requestMatchers("/taquilla.html", "/taquilla.js").hasRole("TAQUILLERO")
                         .requestMatchers("/api/buses/**", "/api/choferes/**", "/api/auth/usuarios/**").hasRole("ADMIN")
-                        .requestMatchers("/api/reservas/**").hasAnyRole("CLIENTE", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/ventas/mis-comprobantes").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/encomiendas/mis-encomiendas").authenticated()
+                        .requestMatchers("/api/reservas/**").hasAnyRole("CLIENTE", "ADMIN", "CHOFER", "TAQUILLERO")
+                        .requestMatchers("/api/ventas/**", "/api/encomiendas/**").hasAnyRole("TAQUILLERO", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/incidencias/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/incidencias/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/viajes/*/pasajeros").hasAnyRole("CHOFER", "ADMIN", "TAQUILLERO")
                         // CHOFER: solo SU hoja de ruta.
                         .requestMatchers("/api/viajes/mi-hoja/**").hasRole("CHOFER")
                         // La hoja de ruta de un chofer cualquiera (por id) es solo del ADMIN.
                         .requestMatchers("/api/viajes/chofer/**").hasRole("ADMIN")
                         // Rutas y viajes: el CLIENTE solo puede CONSULTAR (GET); crear/editar/borrar es de ADMIN.
                         // El orden importa: la regla de GET va antes que la regla general.
-                        .requestMatchers(HttpMethod.GET, "/api/rutas/**", "/api/viajes/**").hasAnyRole("ADMIN", "CLIENTE")
-                        .requestMatchers("/api/rutas/**", "/api/viajes/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/rutas/**", "/api/viajes/**")
+                        .hasAnyRole("ADMIN", "CLIENTE", "CHOFER", "TAQUILLERO")
+                        .requestMatchers("/api/rutas/**", "/api/ventas/**", "/api/viajes/**", "/api/incidencias/**").hasRole("ADMIN")
                         .requestMatchers("/api/auth/me").authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(exceptions -> exceptions

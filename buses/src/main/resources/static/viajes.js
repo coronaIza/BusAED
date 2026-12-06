@@ -117,9 +117,10 @@ async function cargarViajes(mensajeExito) {
     }
 }
 
-function crearBoton(texto, accion) {
+function crearBoton(texto, claseCss, iconoClase, accion) {
     const boton = document.createElement("button");
-    boton.textContent = texto;
+    boton.className = "btn btn-sm " + claseCss + " me-1 mb-1 d-inline-flex align-items-center gap-1";
+    boton.innerHTML = `<i class="${iconoClase}"></i> ${texto}`;
     boton.onclick = accion;
     return boton;
 }
@@ -130,26 +131,27 @@ function dibujarTabla(viajes) {
         const fila = document.createElement("tr");
 
         [viaje.id, viaje.origen + " → " + viaje.destino, viaje.fechaSalida,
-         (viaje.horaSalida || "").substring(0, 5), viaje.placaBus, viaje.nombreChofer, viaje.estado]
+            (viaje.horaSalida || "").substring(0, 5), viaje.placaBus, viaje.nombreChofer, viaje.estado]
             .forEach(function (valor) {
                 const celda = document.createElement("td");
                 celda.textContent = valor;
                 fila.appendChild(celda);
             });
 
-        // Los botones dependen del estado: así solo se muestran las acciones permitidas.
         const acciones = document.createElement("td");
+
         if (viaje.estado === "PROGRAMADO") {
-            acciones.appendChild(crearBoton("Editar", function () { prepararEdicion(viaje); }));
-            acciones.appendChild(crearBoton("Iniciar", function () { cambiarEstado(viaje.id, "EN CURSO"); }));
-            acciones.appendChild(crearBoton("Cancelar", function () { cambiarEstado(viaje.id, "CANCELADO"); }));
+            acciones.appendChild(crearBoton("Editar", "btn-primary", "bi bi-pencil", function () { prepararEdicion(viaje); }));
+            acciones.appendChild(crearBoton("Iniciar", "btn-success", "bi bi-play-fill", function () { cambiarEstado(viaje.id, "EN CURSO"); }));
+            acciones.appendChild(crearBoton("Cancelar", "btn-secondary", "bi bi-x-circle", function () { cambiarEstado(viaje.id, "CANCELADO"); }));
         }
         if (viaje.estado === "EN CURSO") {
-            acciones.appendChild(crearBoton("Finalizar", function () { cambiarEstado(viaje.id, "FINALIZADO"); }));
+            acciones.appendChild(crearBoton("Finalizar", "btn-danger", "bi bi-check-circle", function () { cambiarEstado(viaje.id, "FINALIZADO"); }));
         }
         if (viaje.estado === "PROGRAMADO" || viaje.estado === "CANCELADO") {
-            acciones.appendChild(crearBoton("Eliminar", function () { eliminarViaje(viaje.id); }));
+            acciones.appendChild(crearBoton("Eliminar", "btn-danger", "bi bi-trash", function () { eliminarViaje(viaje.id); }));
         }
+
         fila.appendChild(acciones);
         tabla.appendChild(fila);
     });

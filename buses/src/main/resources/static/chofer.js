@@ -19,6 +19,21 @@ document.addEventListener("DOMContentLoaded", () => {
     let usuarioCargado = false;
     let modoActual = 'consultar'; // Variable para saber en qué modo estamos
 
+    const panelExtra = document.getElementById("panelChoferExtra");
+    const panelPasajeros = document.getElementById("panelPasajeros");
+    const panelIncidencias = document.getElementById("panelIncidencias");
+
+    function ocultarPanelesChofer() {
+        seccionHojaRuta.style.display = "none";
+        panelExtra.classList.add("d-none");
+        panelPasajeros.classList.add("d-none");
+        panelIncidencias.classList.add("d-none");
+    }
+
+    document.getElementById("btnValidarPasajeros")?.addEventListener("click", cargarPasajerosChofer);
+    document.getElementById("btnIncidencia")?.addEventListener("click", mostrarIncidencia);
+    document.getElementById("guardarIncidencia")?.addEventListener("click", guardarIncidencia);
+
     // Detectamos qué tarjeta se clickeó y pasamos el modo correspondiente
     if (btnConsultarRuta) btnConsultarRuta.addEventListener("click", () => mostrarSeccionHojaRuta('consultar'));
     if (btnRegistroViaje) btnRegistroViaje.addEventListener("click", () => mostrarSeccionHojaRuta('registro'));
@@ -26,6 +41,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function mostrarSeccionHojaRuta(modo) {
         modoActual = modo; // Guardamos el modo seleccionado
+        ocultarPanelesChofer();
         seccionHojaRuta.style.display = "block";
         
         // Adaptamos la interfaz visualmente
@@ -191,6 +207,86 @@ document.addEventListener("DOMContentLoaded", () => {
                 window.location.assign("/login.html");
             }
         });
+    }
+
+    async function viajesAsignados() {
+        const respuesta = await fetch("/api/viajes/mi-hoja");
+        return respuesta.ok ? respuesta.json() : [];
+    }
+
+    async function cargarPasajerosChofer() {
+        ocultarPanelesChofer();
+        panelExtra.classList.remove("d-none");
+        panelPasajeros.classList.remove("d-none");
+        panelIncidencias.classList.add("d-none");
+        const viajes = await viajesAsignados();
+        const lista = document.getElementById("listaPasajeros");
+        if (!viajes.length) {
+            lista.innerHTML = '<div class="alert alert-secondary">No hay viajes asignados.</div>';
+            return;
+        }
+        lista.innerHTML = `<label class="form-label">Viaje</label><select class="form-select mb-3" id="viajePasajeros"></select><div id="listaPasajerosViaje"></div>`;
+        const select = document.getElementById("viajePasajeros");
+        viajes.forEach(v => select.insertAdjacentHTML("beforeend",
+            `<option value="${v.id}">${v.origen} → ${v.destino} · ${v.fechaSalida}</option>`));
+        select.addEventListener("change", () => cargarListaPasajeros(select.value));
+        cargarListaPasajeros(select.value);
+    }
+
+    async function cargarListaPasajeros(idViaje) {
+        const respuesta = await fetch(`/api/reservas/viaje/${idViaje}`);
+        const pasajeros = respuesta.ok ? await respuesta.json() : [];
+        const contenedor = document.getElementById("listaPasajerosViaje");
+        contenedor.innerHTML = pasajeros.length ? pasajeros.map(p =>
+            `<div class="d-flex justify-content-between align-items-center border-bottom py-2"><span><strong>${p.nombrePasajero || p.correoCliente}</strong><br><small>Asiento ${p.numeroAsiento}</small></span>
+            <div class="btn-group"><button class="btn btn-sm btn-outline-success" onclick="marcarAbordaje(${p.id},'ABORDADO')">Abordó</button><button class="btn btn-sm btn-outline-secondary" onclick="marcarAbordaje(${p.id},'NO ABORDADO')">No abordó</button></div></div>`
+        ).join("") : '<div class="alert alert-secondary">No hay pasajeros reservados.</div>';
+    }
+
+    window.marcarAbordaje = async function(idReserva, estado) {
+        const respuesta = await fetch(`/api/reservas/${idReserva}/abordaje`, {
+            method: "PATCH", headers: {"Content-Type":"application/json","X-XSRF-TOKEN":await obtenerCsrf()},
+            body: JSON.stringify({estado})
+        });
+        mostrarMensaje(respuesta.ok ? `Pasajero marcado como ${estado}` : await textoDeError(respuesta), !respuesta.ok);
+        const select = document.getElementById("viajePasajeros");
+        if (select) cargarListaPasajeros(select.value);
+    };
+
+    async function mostrarIncidencia() {
+        ocultarPanelesChofer();
+        panelExtra.classList.remove("d-none");
+        panelPasajeros.classList.add("d-none");
+        panelIncidencias.classList.remove("d-none");
+        const viajes = await viajesAsignados();
+        const select = document.getElementById("incidenciaViaje");
+        select.innerHTML = "";
+        viajes.forEach(v => select.insertAdjacentHTML("beforeend",
+            `<option value="${v.id}">${v.origen} → ${v.destino} · ${v.fechaSalida}</option>`));
+    }
+
+    async function guardarIncidencia() {
+        const aviso = document.getElementById("avisoIncidencia");
+        const cuerpo = {
+            idViaje: Number(document.getElementById("incidenciaViaje").value),
+            tipo: document.getElementById("tipoIncidencia").value,
+            descripcion: document.getElementById("descripcionIncidencia").value
+        };
+        const respuesta = await fetch("/api/incidencias", {
+            method: "POST", headers: {"Content-Type":"application/json","X-XSRF-TOKEN":await obtenerCsrf()},
+            body: JSON.stringify(cuerpo)
+        });
+        if (respuesta.ok) {
+            aviso.className = "alert alert-success";
+            aviso.textContent = "Reporte de avería enviado correctamente.";
+            mostrarMensaje("Incidencia registrada correctamente.", false);
+            document.getElementById("descripcionIncidencia").value = "";
+        } else {
+            const error = await textoDeError(respuesta);
+            aviso.className = "alert alert-danger";
+            aviso.textContent = error;
+            mostrarMensaje(error, true);
+        }
     }
 
     // Inicializar (oculto visualmente pero carga el nombre del chofer)

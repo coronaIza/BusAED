@@ -127,6 +127,11 @@ public class ViajeNegocio implements IViajeNegocio {
         }
 
         viajeDAO.actualizarEstado(id, nuevo);
+        if (nuevo.equals(EN_CURSO)) {
+            actual.setHoraInicioReal(LocalDateTime.now());
+        } else if (nuevo.equals(FINALIZADO)) {
+            actual.setHoraFinReal(LocalDateTime.now());
+        }
         return viajeDAO.buscarPorId(id);
     }
 

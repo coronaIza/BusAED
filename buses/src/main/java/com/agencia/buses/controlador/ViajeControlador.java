@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.agencia.buses.modelo.Viaje;
 import com.agencia.buses.negocio.IViajeNegocio;
+import com.agencia.buses.negocio.IReservaNegocio;
 
 // REEMPLAZA al ViajeControlador anterior (el que devolvía datos de ejemplo).
 // Mantiene GET /api/viajes, así que pasajero.js sigue funcionando, ahora con datos reales.
@@ -26,9 +27,11 @@ import com.agencia.buses.negocio.IViajeNegocio;
 public class ViajeControlador {
 
     private final IViajeNegocio negocio;
+    private final IReservaNegocio reservaNegocio;
 
-    public ViajeControlador(IViajeNegocio negocio) {
+    public ViajeControlador(IViajeNegocio negocio, IReservaNegocio reservaNegocio) {
         this.negocio = negocio;
+        this.reservaNegocio = reservaNegocio;
     }
 
     // GET /api/viajes -> horarios disponibles (cliente y admin)
@@ -69,6 +72,15 @@ public class ViajeControlador {
     public ResponseEntity<?> obtenerPorId(@PathVariable Integer id) {
         try {
             return ResponseEntity.ok(negocio.obtenerPorId(id));
+        } catch (Exception e) {
+            return responderError(e);
+        }
+    }
+
+    @GetMapping("/{id}/pasajeros")
+    public ResponseEntity<?> pasajeros(@PathVariable Integer id) {
+        try {
+            return ResponseEntity.ok(reservaNegocio.listarPorViaje(id));
         } catch (Exception e) {
             return responderError(e);
         }

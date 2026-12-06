@@ -75,7 +75,8 @@ function dibujarTabla(rutas) {
     rutas.forEach(function (ruta) {
         const fila = document.createElement("tr");
 
-        [ruta.id, ruta.origen, ruta.destino, "S/ " + Number(ruta.precioBase).toFixed(2), ruta.duracionEstimada || ""]
+        [ruta.id, ruta.origen, ruta.destino, "S/ " + Number(ruta.precioBase).toFixed(2),
+            ruta.duracionEstimada == null ? "" : `${ruta.duracionEstimada} h`]
             .forEach(function (valor) {
                 const celda = document.createElement("td");
                 celda.textContent = valor;
@@ -99,6 +100,36 @@ function dibujarTabla(rutas) {
     });
 }
 
+function dibujarTabla(rutas) {
+    tabla.innerHTML = "";
+
+    if (!Array.isArray(rutas) || rutas.length === 0) {
+        tabla.innerHTML = "<tr><td colspan='6' class='text-center text-muted'>No hay rutas registradas.</td></tr>";
+        return;
+    }
+
+    rutas.forEach(function (ruta) {
+        const fila = document.createElement("tr");
+
+        fila.innerHTML = `
+            <td>${ruta.id || '-'}</td>
+            <td class="fw-bold">${ruta.origen || '-'}</td>
+            <td>${ruta.destino || '-'}</td>
+            <td>S/ ${ruta.precioBase != null ? Number(ruta.precioBase).toFixed(2) : '0.00'}</td>
+            <td>${ruta.duracionEstimada != null ? ruta.duracionEstimada + ' h' : '-'}</td>
+            <td>
+                <button class="btn btn-sm btn-outline-primary me-1" onclick='prepararEdicion(${JSON.stringify(ruta)})'>
+                    <i class="bi bi-pencil"></i> Editar
+                </button>
+                <button class="btn btn-sm btn-outline-danger" onclick="eliminarRuta(${ruta.id})">
+                    <i class="bi bi-trash"></i> Eliminar
+                </button>
+            </td>
+        `;
+        tabla.appendChild(fila);
+    });
+}
+
 // Al enviar el formulario: si hay id es una edición (PUT), si no es un registro nuevo (POST)
 formulario.addEventListener("submit", async function (evento) {
     evento.preventDefault();
@@ -107,7 +138,7 @@ formulario.addEventListener("submit", async function (evento) {
         origen: campoOrigen.value,
         destino: campoDestino.value,
         precioBase: parseFloat(campoPrecio.value),
-        duracionEstimada: campoDuracion.value
+        duracionEstimada: parseFloat(campoDuracion.value)
     };
 
     const editando = campoId.value !== "";

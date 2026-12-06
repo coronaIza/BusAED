@@ -1,37 +1,194 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Viajes disponibles | Agencia de buses</title>
-    <style>
-        body { font-family: Arial, sans-serif; max-width: 900px; margin: 24px auto; padding: 0 16px; color: #17324d; }
-        header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-        button { padding: 9px 14px; cursor: pointer; }
-        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-        th, td { border: 1px solid #d7e0e8; padding: 12px; text-align: left; }
-        th { background: #edf4fa; }
-        #mensaje { min-height: 22px; }
-    </style>
-</head>
-<body>
-<header>
-    <div>
-        <h1>Viajes disponibles</h1>
-        <p id="saludo">Consulta los próximos viajes.</p>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Viajes disponibles | YALEMZ</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/yalemz-visual.css" />
+  </head>
+  <body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
+      <div class="container">
+        <a class="navbar-brand fw-bold" href="/pasajero.html"
+          ><img
+            class="yl-logo"
+            src="/img/imagen_2.png"
+            alt="YALEMZ · Empresa de Transporte"
+        /></a>
+        <button
+          class="navbar-toggler"
+          type="button"
+          data-bs-toggle="collapse"
+          data-bs-target="#menuCliente"
+        >
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="menuCliente">
+          <div class="ms-auto d-flex align-items-center gap-2">
+            <span id="saludo" class="text-white fw-bold"></span>
+            <button class="btn btn-outline-light btn-sm" id="btnSalir">
+              <i class="bi bi-box-arrow-right"></i> Cerrar sesión
+            </button>
+          </div>
+        </div>
+      </div>
+    </nav>
+    <main class="container my-4">
+      <ul class="nav nav-tabs mb-4" role="tablist">
+        <li class="nav-item">
+          <button class="nav-link active" data-tab="disponibles">
+            <i class="bi bi-calendar-event"></i> Viajes disponibles
+          </button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" data-tab="reservas">Mis reservas</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" data-tab="historial">Historial</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" data-tab="comprobantes">Comprobantes</button>
+        </li>
+      </ul>
+      <div
+        id="mensaje"
+        class="alert d-none"
+        role="status"
+        aria-live="polite"
+      ></div>
+      <section id="panel-disponibles">
+        <div class="yl-hero">
+          <div>
+            <p class="yl-label">TU VIAJE EMPIEZA AQUÍ</p>
+            <h1>Un nuevo destino.<br />Una nueva historia.</h1>
+            <p>
+              Consulta las rutas disponibles y encuentra el viaje que estás
+              buscando.
+            </p>
+            <a class="btn btn-primary" href="#buscarOrigen"
+              >Explorar viajes →</a
+            >
+          </div>
+        </div>
+
+        <!-- Buscador -->
+    <form id="formBuscarViajes" class="yl-search-pill shadow-sm mb-4">
+      <div class="yl-search-field">
+        <label for="buscarOrigen"><i class="bi bi-record-circle text-danger"></i> Origen</label>
+        <input id="buscarOrigen" list="listaOrigenes" placeholder="Ingresa una ciudad" required>
+        <datalist id="listaOrigenes"></datalist>
+      </div>
+
+      <div class="yl-search-field">
+        <label for="buscarDestino"><i class="bi bi-geo-alt text-danger"></i> Destino</label>
+        <input id="buscarDestino" list="listaDestinos" placeholder="Ingresa el destino" required>
+        <datalist id="listaDestinos"></datalist>
+      </div>
+
+      <div class="yl-search-field">
+        <label for="buscarFecha"><i class="bi bi-calendar3 text-danger"></i> Salida</label>
+        <input id="buscarFecha" type="date" required>
+      </div>
+
+      <button type="submit" id="btnBuscarViajes" class="btn btn-danger yl-search-btn">
+        <i class="bi bi-search"></i> Buscar
+      </button>
+    </form>
+
+    <!-- Barra de filtros secundarios (oculta hasta que el usuario busque) -->
+    <div id="barraFiltrosResultados" class="d-none d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3 p-3 bg-white rounded-3 shadow-sm">
+      <div id="resumenBusqueda" class="fw-semibold text-dark"></div>
+      <div class="d-flex flex-wrap gap-2">
+        <select id="filtroHorario" class="form-select form-select-sm" style="width: auto;">
+          <option value="">Horario: Todos</option>
+          <option value="mañana">Mañana (00:00 - 11:59)</option>
+          <option value="tarde">Tarde (12:00 - 17:59)</option>
+          <option value="noche">Noche (18:00 - 23:59)</option>
+        </select>
+        <select id="filtroPrecio" class="form-select form-select-sm" style="width: auto;">
+          <option value="hora">Ordenar: Hora de salida</option>
+          <option value="asc">Mejor precio</option>
+          <option value="desc">Mayor precio</option>
+          <option value="rapido">Más rápido</option>
+        </select>
+      </div>
     </div>
-    <div>
-        <a href="/reservas.html">Reservar asiento</a>
-        <button id="btnSalir" type="button">Cerrar sesión</button>
-    </div>
-</header>
-<p id="mensaje" role="status"></p>
-<table>
-    <thead>
-        <tr><th>Origen</th><th>Destino</th><th>Fecha</th><th>Hora</th><th>Estado</th></tr>
-    </thead>
-    <tbody id="tablaViajes"></tbody>
-</table>
-<script src="/pasajero.js"></script>
-</body>
+
+    <!-- Contenedor de resultados en filas horizontales -->
+    <div id="tarjetasViajes" class="d-flex flex-column gap-3 mb-4"></div>
+
+        <section class="yl-destinations" aria-label="Paisajes del sur del Perú">
+          <figure class="yl-place">
+            <div>
+              <img
+                src="/img/imagen_3.jpg"
+                alt="Ica · Huacachina"
+                loading="lazy"
+              />
+              <h3>Ica · Huacachina</h3>
+            </div>
+            <figcaption>
+              <a
+                href="https://commons.wikimedia.org/wiki/File:Oasis_Huacachina_-_Peru.jpg"
+                >Gatol fotografia</a
+              >
+              ·
+              <a href="https://creativecommons.org/licenses/by-sa/2.0/"
+                >CC BY-SA 2.0</a
+              >
+              · Encuadre adaptado
+            </figcaption>
+          </figure>
+          <figure class="yl-place">
+            <div>
+              <img src="/img/imagen_4.jpg" alt="Arequipa" loading="lazy" />
+              <h3>Arequipa</h3>
+            </div>
+            <figcaption>
+              <a
+                href="https://commons.wikimedia.org/wiki/File:Arequipa%2C_Plaza_de_Armas_and_Volcan_El_Misti_-_panoramio.jpg"
+                >Frans-Banja Mulder</a
+              >
+              ·
+              <a href="https://creativecommons.org/licenses/by/3.0/"
+                >CC BY 3.0</a
+              >
+              · Encuadre adaptado
+            </figcaption>
+          </figure>
+          <figure class="yl-place">
+            <div>
+              <img src="/img/imagen_5.jpg" alt="Tacna" loading="lazy" />
+              <h3>Tacna</h3>
+            </div>
+            <figcaption>
+              <a
+                href="https://commons.wikimedia.org/wiki/File:Arco_Parab%C3%B3lico_Tacna.jpg"
+                >Gruppodeza</a
+              >
+              ·
+              <a href="https://creativecommons.org/licenses/by/3.0/"
+                >CC BY 3.0</a
+              >
+              · Encuadre adaptado
+            </figcaption>
+          </figure>
+        </section>
+      </section>
+      <section id="panel-reservas" class="d-none"></section>
+      <section id="panel-historial" class="d-none"></section>
+      <section id="panel-comprobantes" class="d-none"></section>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/pasajero.js"></script>
+    <footer class="yl-footer">YALEMZ · Empresa de Transporte</footer>
+  </body>
 </html>

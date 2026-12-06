@@ -43,7 +43,7 @@ formularioLogin.addEventListener("submit", async function (evento) {
         }
 
         // Redirección condicional según el rol
-        const destinos = { ADMIN: "/index.html", CHOFER: "/chofer.html" };
+        const destinos = { ADMIN: "/index.html", CHOFER: "/chofer.html", TAQUILLERO: "/taquilla.html" };
         const rolNormalizado = datos.rol ? datos.rol.toUpperCase() : "";
         window.location.assign(destinos[rolNormalizado] || "/pasajero.html");
     } catch (error) {

@@ -8,11 +8,11 @@ public class Ruta {
     private String origen;
     private String destino;
     private BigDecimal precioBase;
-    private String duracionEstimada;
+    private BigDecimal duracionEstimada;
 
     public Ruta() {}
 
-    public Ruta(Integer id, String origen, String destino, BigDecimal precioBase, String duracionEstimada) {
+    public Ruta(Integer id, String origen, String destino, BigDecimal precioBase, BigDecimal duracionEstimada) {
         this.id = id;
         this.origen = origen;
         this.destino = destino;
@@ -32,6 +32,6 @@ public class Ruta {
     public BigDecimal getPrecioBase() { return precioBase; }
     public void setPrecioBase(BigDecimal precioBase) { this.precioBase = precioBase; }
 
-    public String getDuracionEstimada() { return duracionEstimada; }
-    public void setDuracionEstimada(String duracionEstimada) { this.duracionEstimada = duracionEstimada; }
+    public BigDecimal getDuracionEstimada() { return duracionEstimada; }
+    public void setDuracionEstimada(BigDecimal duracionEstimada) { this.duracionEstimada = duracionEstimada; }
 }

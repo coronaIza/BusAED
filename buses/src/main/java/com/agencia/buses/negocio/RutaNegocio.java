@@ -117,12 +117,12 @@ public class RutaNegocio implements IRutaNegocio {
         }
         ruta.setPrecioBase(ruta.getPrecioBase().setScale(2, RoundingMode.HALF_UP));
 
-        // La duración es opcional (columna de máximo 50 caracteres).
+        // La duración es opcional y se almacena como horas numéricas (NUMERIC).
         if (ruta.getDuracionEstimada() != null) {
-            ruta.setDuracionEstimada(ruta.getDuracionEstimada().trim());
-            if (ruta.getDuracionEstimada().length() > 50) {
-                throw new IllegalArgumentException("La duración estimada no puede tener más de 50 caracteres");
+            if (ruta.getDuracionEstimada().signum() < 0) {
+                throw new IllegalArgumentException("La duración estimada no puede ser negativa");
             }
+            ruta.setDuracionEstimada(ruta.getDuracionEstimada().setScale(2, RoundingMode.HALF_UP));
         }
     }
 }

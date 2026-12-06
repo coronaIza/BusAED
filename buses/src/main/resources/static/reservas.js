@@ -1,12 +1,14 @@
 const selectViaje = document.getElementById("viaje");
 const grillaAsientos = document.getElementById("grillaAsientos");
-const btnCargarAsientos = document.getElementById("btnCargarAsientos");
 const btnReservar = document.getElementById("btnReservar");
 const mensaje = document.getElementById("mensaje");
 const asientoSeleccionado = document.getElementById("asientoSeleccionado");
 const tablaReservas = document.getElementById("tablaReservas");
 
 let asientoActivo = null;
+let viajesCargados = [];
+let ventasOcupadas = [];
+let reservando = false;
 
 async function obtenerCsrf() {
     const respuesta = await fetch("/api/auth/csrf");
@@ -18,7 +20,7 @@ async function obtenerCsrf() {
 
 function mostrarMensaje(texto, esError) {
     mensaje.textContent = texto;
-    mensaje.className = esError ? "error" : "ok";
+    mensaje.className = `alert alert-${esError ? "danger" : "success"}`;
 }
 
 function limpiarMensaje() {
@@ -34,12 +36,19 @@ async function cargarViajes() {
         }
         const viajes = await respuesta.json();
         selectViaje.innerHTML = "<option value=''>Seleccione un viaje</option>";
-        viajes.forEach(function (viaje) {
+        viajesCargados = viajes;
+        viajes.filter(viaje => viaje.estado === "PROGRAMADO").forEach(function (viaje) {
             const opcion = document.createElement("option");
             opcion.value = viaje.id;
             opcion.textContent = `${viaje.origen} → ${viaje.destino} · ${viaje.fechaSalida} ${viaje.horaSalida}`;
             selectViaje.appendChild(opcion);
         });
+        const idSolicitado = new URLSearchParams(location.search).get("viaje");
+        if (idSolicitado && viajes.some(viaje => String(viaje.id) === idSolicitado && viaje.estado === "PROGRAMADO")) {
+            selectViaje.value = idSolicitado;
+            mostrarResumenViaje(idSolicitado);
+            cargarDisponibilidad();
+        }
     } catch (error) {
         mostrarMensaje(error.message || "No se pudieron cargar los viajes", true);
     }
@@ -62,6 +71,12 @@ async function cargarDisponibilidad() {
             throw new Error("No se pudo consultar la disponibilidad");
         }
         const datos = await respuesta.json();
+        const ventasRespuesta = await fetch("/api/ventas");
+        const ventas = ventasRespuesta.ok ? await ventasRespuesta.json() : [];
+        ventasOcupadas = ventas
+            .filter(venta => String(venta.idViaje) === String(viajeId) && venta.estado !== "ANULADO")
+            .map(venta => Number(venta.numeroAsiento));
+        datos.ocupados = [...new Set([...(datos.ocupados || []), ...ventasOcupadas].map(Number))];
         renderAsientos(datos);
     } catch (error) {
         mostrarMensaje(error.message || "No se pudo consultar la disponibilidad", true);
@@ -76,7 +91,7 @@ function renderAsientos(datos) {
     for (let numero = 1; numero <= capacidad; numero++) {
         const boton = document.createElement("button");
         boton.type = "button";
-        boton.className = "asiento";
+        boton.className = "asiento btn btn-sm";
         boton.textContent = String(numero);
 
         if (ocupados.has(numero)) {
@@ -88,6 +103,7 @@ function renderAsientos(datos) {
             boton.addEventListener("click", function () {
                 asientoActivo = numero;
                 asientoSeleccionado.textContent = numero;
+                btnReservar.disabled = false;
                 document.querySelectorAll(".asiento").forEach(function (elemento) {
                     elemento.classList.remove("seleccionado");
                 });
@@ -117,35 +133,31 @@ async function cargarMisReservas() {
         tablaReservas.innerHTML = "";
 
         if (!reservas.length) {
-            tablaReservas.innerHTML = '<tr><td colspan="5">No tienes reservas confirmadas.</td></tr>';
+            tablaReservas.innerHTML = '<div class="col-12"><div class="alert alert-secondary">No tienes reservas confirmadas.</div></div>';
             return;
         }
 
         reservas.forEach(function (reserva) {
-            const fila = document.createElement("tr");
-            const viaje = document.createElement("td");
-            viaje.textContent = `#${reserva.idViaje}`;
-
-            const asiento = document.createElement("td");
-            asiento.textContent = reserva.numeroAsiento;
-
-            const estado = document.createElement("td");
-            estado.textContent = reserva.estado;
-
-            const fecha = document.createElement("td");
-            fecha.textContent = reserva.fechaReserva ? reserva.fechaReserva.replace("T", " ").substring(0, 16) : "-";
-
-            const accion = document.createElement("td");
-            const botonCancelar = document.createElement("button");
-            botonCancelar.type = "button";
-            botonCancelar.textContent = "Cancelar";
-            botonCancelar.addEventListener("click", function () {
-                cancelarReserva(reserva.id);
-            });
-            accion.appendChild(botonCancelar);
-
-            fila.append(viaje, asiento, estado, fecha, accion);
-            tablaReservas.appendChild(fila);
+            const viaje = viajesCargados.find(item => String(item.id) === String(reserva.idViaje));
+            const card = document.createElement("div");
+            card.className = "col-md-6";
+            const claseEstado = /^CANCELAD/.test(reserva.estado) ? "danger" :
+                reserva.estado === "PAGADO" ? "success" : reserva.estado === "COMPLETADO" ? "dark" : "primary";
+            card.innerHTML = `<div class="card border-0 shadow-sm h-100"><div class="card-body">
+                <div class="d-flex justify-content-between gap-2"><strong>${viaje ? `${viaje.origen} → ${viaje.destino}` : `Viaje #${reserva.idViaje}`}</strong><span class="badge bg-${claseEstado}">${reserva.estado}</span></div>
+                ${viaje ? `<p class="mb-1 mt-2"><i class="bi bi-calendar3"></i> ${viaje.fechaSalida || "-"} · ${viaje.horaSalida || "-"}</p>` : ""}
+                <p class="mb-1 mt-2">Asiento ${reserva.numeroAsiento}</p>
+                <small class="text-muted">${reserva.fechaReserva ? reserva.fechaReserva.replace("T", " ") : "-"}</small>
+                <p class="mt-2 mb-0">Pago vence: <strong>${reserva.fechaVencimiento ? reserva.fechaVencimiento.substring(0, 16).replace("T", " ") : "-"}</strong></p>
+                </div></div>`;
+            if (!/^CANCELAD/.test(reserva.estado) && reserva.estado !== "COMPLETADO") {
+                const cancelar = document.createElement("button");
+                cancelar.className = "btn btn-outline-danger btn-sm ms-3 mb-3";
+                cancelar.textContent = "Cancelar";
+                cancelar.addEventListener("click", () => cancelarReserva(reserva.id));
+                card.querySelector(".card").appendChild(cancelar);
+            }
+            tablaReservas.appendChild(card);
         });
     } catch (error) {
         mostrarMensaje(error.message || "No se pudieron cargar las reservas", true);
@@ -153,6 +165,7 @@ async function cargarMisReservas() {
 }
 
 async function reservarAsiento() {
+    if (reservando) return;
     const viajeId = Number(selectViaje.value);
     if (!viajeId || !asientoActivo) {
         mostrarMensaje("Primero selecciona un viaje y un asiento", true);
@@ -160,6 +173,9 @@ async function reservarAsiento() {
     }
 
     try {
+        reservando = true;
+        btnReservar.disabled = true;
+        btnReservar.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Reservando...';
         const respuesta = await fetch("/api/reservas", {
             method: "POST",
             headers: {
@@ -184,17 +200,24 @@ async function reservarAsiento() {
             throw new Error(datos.error || "No se pudo crear la reserva");
         }
 
-        mostrarMensaje(`Reserva confirmada para el asiento ${asientoActivo}`, false);
+        const asientoReservado = asientoActivo;
         asientoActivo = null;
         asientoSeleccionado.textContent = "Ninguno";
         await cargarDisponibilidad();
         await cargarMisReservas();
+        // Va al final porque cargarDisponibilidad() limpia el mensaje.
+        mostrarMensaje(`Reserva registrada con éxito para el asiento ${asientoReservado}.`, false);
     } catch (error) {
         mostrarMensaje(error.message || "No se pudo reservar el asiento", true);
+    } finally {
+        reservando = false;
+        btnReservar.innerHTML = '<i class="bi bi-check2-circle"></i> Confirmar reserva';
+        btnReservar.disabled = !asientoActivo;
     }
 }
 
 async function cancelarReserva(idReserva) {
+    if (!confirm("¿Confirmas que deseas cancelar esta reserva?")) return;
     try {
         const respuesta = await fetch(`/api/reservas/${idReserva}`, {
             method: "DELETE",
@@ -206,9 +229,9 @@ async function cancelarReserva(idReserva) {
             throw new Error(json.error || "No se pudo cancelar la reserva");
         }
 
-        mostrarMensaje("Reserva cancelada correctamente", false);
         await cargarDisponibilidad();
         await cargarMisReservas();
+        mostrarMensaje("Reserva cancelada correctamente", false);
     } catch (error) {
         mostrarMensaje(error.message || "No se pudo cancelar la reserva", true);
     }
@@ -229,14 +252,23 @@ document.getElementById("btnSalir").addEventListener("click", async function () 
     }
 });
 
-btnCargarAsientos.addEventListener("click", cargarDisponibilidad);
 btnReservar.addEventListener("click", reservarAsiento);
+function mostrarResumenViaje(viajeId) {
+    const viaje = viajesCargados.find(v => String(v.id) === String(viajeId));
+    document.getElementById("detalleViaje").innerHTML = viaje
+        ? `${viaje.origen} → ${viaje.destino}<br>${viaje.fechaSalida} · ${viaje.horaSalida}<br>S/ ${Number(viaje.precio || 0).toFixed(2)} · ${viaje.duracionHoras || "-"} h`
+        : "Selecciona un viaje.";
+}
 selectViaje.addEventListener("change", function () {
     asientoActivo = null;
     asientoSeleccionado.textContent = "Ninguno";
+    btnReservar.disabled = true;
     if (selectViaje.value) {
         cargarDisponibilidad();
+    } else {
+        grillaAsientos.innerHTML = "";
     }
+    mostrarResumenViaje(selectViaje.value);
 });
 
 cargarViajes();

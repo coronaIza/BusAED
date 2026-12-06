@@ -2,7 +2,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const formularioPersonal = document.getElementById("formularioPersonal");
     const tablaPersonal = document.getElementById("tablaPersonal");
     const mensajeAlerta = document.getElementById("mensajeAlerta");
-    //Lógica para mostrar/ocultar los campos extra si es chofer
+    //LÃ³gica para mostrar/ocultar los campos extra si es chofer
     const selectRol = document.getElementById("rol");
     const divCamposChofer = document.getElementById("camposChofer");
 
@@ -17,13 +17,13 @@ document.addEventListener("DOMContentLoaded", () => {
     // 1. Cargar el personal existente
     cargarPersonal();
 
-    // Lógica para mostrar/ocultar los campos extra si es chofer
+    // LÃ³gica para mostrar/ocultar los campos extra si es chofer
     selectRol.addEventListener("change", function() {
         if (this.value === "CHOFER") {
             divCamposChofer.style.display = "block";
         } else {
             divCamposChofer.style.display = "none";
-            // Limpiamos los campos si cambia de opinión
+            // Limpiamos los campos si cambia de opiniÃ³n
             document.getElementById("apellidos").value = "";
             document.getElementById("licencia").value = "";
             document.getElementById("telefono").value = "";
@@ -40,7 +40,7 @@ document.addEventListener("DOMContentLoaded", () => {
             correo: document.getElementById("email").value,
             clave: document.getElementById("password").value,
             rol: document.getElementById("rol").value,
-            // Nuevos campos (si están vacíos, se enviarán en blanco)
+            // Nuevos campos (si estÃ¡n vacÃ­os, se enviarÃ¡n en blanco)
             apellidos: document.getElementById("apellidos").value,
             licencia: document.getElementById("licencia").value,
             telefono: document.getElementById("telefono").value
@@ -51,21 +51,21 @@ document.addEventListener("DOMContentLoaded", () => {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
-                    "X-XSRF-TOKEN": await tokenCsrf() // Enviamos el CSRF en lugar del Bearer
+                    "X-XSRF-TOKEN": await tokenCsrf()
                 },
                 body: JSON.stringify(empleado)
             });
 
             if (respuesta.ok) {
-                mostrarAlerta("Empleado registrado con éxito", "success");
+                mostrarAlerta("Empleado registrado con Ã©xito", "success");
                 formularioPersonal.reset();
                 cargarPersonal(); 
             } else {
                 const datos = await respuesta.json();
-                mostrarAlerta("Error al registrar: " + (datos.error || "Datos inválidos"), "danger");
+                mostrarAlerta("Error al registrar: " + (datos.error || "Datos invÃ¡lidos"), "danger");
             }
         } catch (error) {
-            mostrarAlerta("Error de conexión con el servidor", "danger");
+            mostrarAlerta("Error de conexiÃ³n con el servidor", "danger");
         }
     });
 
@@ -99,12 +99,12 @@ document.addEventListener("DOMContentLoaded", () => {
                             <td><span class="badge ${colorRol}">${rolMayus}</span></td>
                             <td><span class="badge ${colorEstado}">${estadoActual}</span></td>
                             <td>
-                                <!-- Botón de Borrado Lógico -->
+                                <!-- BotÃ³n de Borrado LÃ³gico -->
                                 <button class="btn btn-sm ${claseBoton} btn-alternar-estado me-1" data-id="${emp.id}" title="${titleBoton}">
                                     <i class="bi ${iconoBoton}"></i>
                                 </button>
-                                <!-- Botón de Borrado Físico (Para errores) -->
-                                <button class="btn btn-sm btn-outline-danger btn-eliminar-fisico" data-id="${emp.id}" title="Eliminar registro erróneo">
+                                <!-- BotÃ³n de Borrado FÃ­sico (Para errores) -->
+                                <button class="btn btn-sm btn-outline-danger btn-eliminar-fisico" data-id="${emp.id}" title="Eliminar registro errÃ³neo">
                                     <i class="bi bi-trash"></i>
                                 </button>
                             </td>
@@ -112,11 +112,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     `;
                 });
 
-                // Evento 1: Alternar estado (Borrado Lógico)
+                // Evento 1: Alternar estado (Borrado LÃ³gico)
                 document.querySelectorAll('.btn-alternar-estado').forEach(btn => {
                     btn.addEventListener('click', async function() {
                         const idEmpleado = this.getAttribute('data-id');
-                        if (confirm(`¿Cambiar el estado de acceso del empleado con ID ${idEmpleado}?`)) {
+                        if (confirm(`Â¿Cambiar el estado de acceso del empleado con ID ${idEmpleado}?`)) {
                             try {
                                 const res = await fetch(`/api/auth/usuarios/${idEmpleado}/estado`, {
                                     method: "PATCH",
@@ -130,17 +130,17 @@ document.addEventListener("DOMContentLoaded", () => {
                                     mostrarAlerta("No se pudo cambiar el estado", "danger");
                                 }
                             } catch (e) {
-                                mostrarAlerta("Error de conexión al intentar actualizar", "danger");
+                                mostrarAlerta("Error de conexiÃ³n al intentar actualizar", "danger");
                             }
                         }
                     });
                 });
 
-                // Evento 2: Eliminar definitivamente (Borrado Físico)
+                // Evento 2: Eliminar definitivamente (Borrado FÃ­sico)
                 document.querySelectorAll('.btn-eliminar-fisico').forEach(btn => {
                     btn.addEventListener('click', async function() {
                         const idEmpleado = this.getAttribute('data-id');
-                        if (confirm(`ATENCIÓN: ¿Estás seguro de ELIMINAR FÍSICAMENTE al empleado con ID ${idEmpleado}? Esto no se puede deshacer.`)) {
+                        if (confirm(`ATENCIÃ“N: Â¿EstÃ¡s seguro de ELIMINAR FÃSICAMENTE al empleado con ID ${idEmpleado}? Esto no se puede deshacer.`)) {
                             try {
                                 const res = await fetch(`/api/auth/usuarios/${idEmpleado}`, {
                                     method: "DELETE",
@@ -155,20 +155,20 @@ document.addEventListener("DOMContentLoaded", () => {
                                     mostrarAlerta(errorData.error || "No se pudo eliminar al empleado", "danger");
                                 }
                             } catch (e) {
-                                mostrarAlerta("Error de conexión al intentar eliminar", "danger");
+                                mostrarAlerta("Error de conexiÃ³n al intentar eliminar", "danger");
                             }
                         }
                     });
                 });
             }
         } catch (error) {
-            console.log("Tabla de personal pendiente de conexión con backend.");
+            console.log("Tabla de personal pendiente de conexiÃ³n con backend.");
         }
     }
 
-    // 4. Cerrar sesión
+    // 4. Cerrar sesiÃ³n
     document.getElementById("btnCerrarSesion").addEventListener("click", async () => {
-        // Para cerrar sesión con cookies, normalmente se hace un POST a /logout o se limpia la cookie
+        // Para cerrar sesiÃ³n con cookies, normalmente se hace un POST a /logout o se limpia la cookie
         window.location.assign("/login.html");
     });
 

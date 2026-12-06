@@ -6,6 +6,7 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.*;
 import java.util.ArrayList;
+import java.math.BigDecimal;
 
 // Solo SQL (JDBC) sobre la tabla "ruta". Ninguna regla de negocio aquí.
 @Repository
@@ -82,7 +83,7 @@ public class RutaDAO implements IRutaDAO {
             ps.setString(1, ruta.getOrigen());
             ps.setString(2, ruta.getDestino());
             ps.setBigDecimal(3, ruta.getPrecioBase());
-            ps.setString(4, ruta.getDuracionEstimada());
+            ps.setBigDecimal(4, ruta.getDuracionEstimada());
             ps.executeUpdate();
 
             try (ResultSet claves = ps.getGeneratedKeys()) {
@@ -104,7 +105,7 @@ public class RutaDAO implements IRutaDAO {
             ps.setString(1, ruta.getOrigen());
             ps.setString(2, ruta.getDestino());
             ps.setBigDecimal(3, ruta.getPrecioBase());
-            ps.setString(4, ruta.getDuracionEstimada());
+            ps.setBigDecimal(4, ruta.getDuracionEstimada());
             ps.setInt(5, ruta.getId());
             ps.executeUpdate();
         }
@@ -128,6 +129,19 @@ public class RutaDAO implements IRutaDAO {
                 rs.getString("origen"),
                 rs.getString("destino"),
                 rs.getBigDecimal("precio_base"),
-                rs.getString("duracion_estimada"));
+                rs.getBigDecimal("duracion_estimada"));
+    }
+
+    private BigDecimal convertirDuracion(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        String numero = valor.trim().replaceAll("(?i)\\s*(horas?|hrs?)\\s*$", "").trim();
+        try {
+            return new BigDecimal(numero);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(
+                    "La duración guardada '" + valor + "' no tiene un formato numérico válido");
+        }
     }
 }
