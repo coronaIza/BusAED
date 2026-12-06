@@ -6,6 +6,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.List;
 
 // Operaciones sobre la tabla "viaje" (con JOIN a ruta, bus y chofer para mostrar nombres).
 public interface IViajeDAO {
@@ -31,4 +32,6 @@ public interface IViajeDAO {
 
     // ¿El chofer ya tiene OTRO viaje activo a esa misma fecha y hora?
     boolean choferOcupado(Integer idChofer, LocalDate fecha, LocalTime hora, Integer excluirId) throws SQLException;
+
+    void insertarLote(List<Viaje> viajes) throws SQLException;
 }

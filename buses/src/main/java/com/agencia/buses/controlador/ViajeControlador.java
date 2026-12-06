@@ -2,6 +2,8 @@ package com.agencia.buses.controlador;
 
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.time.LocalDate;
+import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -101,6 +103,29 @@ public class ViajeControlador {
     public ResponseEntity<?> registrar(@RequestBody Viaje viaje) {
         try {
             return ResponseEntity.status(HttpStatus.CREATED).body(negocio.registrar(viaje));
+        } catch (Exception e) {
+            return responderError(e);
+        }
+    }
+
+    // Programacion automatica - alogritmo voraz
+    public record ProgramacionAutoRequest(
+            Integer idRuta,
+            LocalDate fechaInicio,
+            LocalDate fechaFin,
+            List<String> horarios,
+            Integer margenDescansoHoras
+    ) {}
+
+    // POST /api/viajes/programar-automatico -> genera viajes con PriorityQueue + intervalos (solo ADMIN)
+    @PostMapping("/programar-automatico")
+    public ResponseEntity<?> programarAutomatico(@RequestBody ProgramacionAutoRequest req) {
+        try {
+            int margen = (req.margenDescansoHoras() == null || req.margenDescansoHoras() < 1)
+                    ? 2 : req.margenDescansoHoras();
+            return ResponseEntity.status(HttpStatus.CREATED).body(
+                    negocio.programarAutomatico(req.idRuta(), req.fechaInicio(), req.fechaFin(), req.horarios(), margen)
+            );
         } catch (Exception e) {
             return responderError(e);
         }

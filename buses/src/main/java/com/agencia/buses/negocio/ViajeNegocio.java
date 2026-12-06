@@ -15,6 +15,16 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.NoSuchElementException;
 
+import com.agencia.buses.modelo.Ruta;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.PriorityQueue;
+
 // Reglas de negocio de los VIAJES (una salida concreta de una ruta).
 //
 // Un viaje DEPENDE de otras tres entidades, por eso este Negocio usa 4 DAOs:
@@ -235,5 +245,188 @@ public class ViajeNegocio implements IViajeNegocio {
         if (viajeDAO.choferOcupado(viaje.getIdChofer(), viaje.getFechaSalida(), viaje.getHoraSalida(), excluirId)) {
             throw new IllegalArgumentException("El chofer ya tiene un viaje a esa fecha y hora");
         }
+    }
+
+    // Nodo para la Cola de Prioridad (Min-Heap): ordena por menor carga de viajes y hora en que queda libre
+    private static class RecursoDisponible {
+        final Integer id;
+        LocalDateTime libreDesde;
+        int viajesAsignados;
+
+        RecursoDisponible(Integer id, LocalDateTime libreDesde, int viajesAsignados) {
+            this.id = id;
+            this.libreDesde = libreDesde;
+            this.viajesAsignados = viajesAsignados;
+        }
+    }
+
+    @Override
+    public Map<String, Object> programarAutomatico(Integer idRuta, LocalDate fechaInicio, LocalDate fechaFin,
+                                                   List<String> horarios, int margenDescansoHoras) throws SQLException {
+        if (idRuta == null || fechaInicio == null || fechaFin == null || horarios == null || horarios.isEmpty()) {
+            throw new IllegalArgumentException("Completa la ruta, el rango de fechas y al menos un horario.");
+        }
+        if (fechaFin.isBefore(fechaInicio)) {
+            throw new IllegalArgumentException("La fecha fin no puede ser anterior a la fecha inicio.");
+        }
+        if (fechaInicio.isBefore(LocalDate.now(ZONA))) {
+            throw new IllegalArgumentException("No se pueden programar viajes en fechas pasadas.");
+        }
+
+        Ruta ruta = rutaDAO.buscarPorId(idRuta);
+        if (ruta == null) {
+            throw new NoSuchElementException("No existe la ruta con id " + idRuta);
+        }
+
+        // Duración de la ruta en minutos + margen de descanso/limpieza
+        long minutosRuta = ruta.getDuracionEstimada() != null
+                ? Math.round(ruta.getDuracionEstimada().doubleValue() * 60)
+                : 240L;
+        long minutosBloqueo = minutosRuta + (Math.max(1, margenDescansoHoras) * 60L);
+
+        // 1. Cargar flota operativa (buses ACTIVOS) y choferes disponibles
+        List<Bus> busesActivos = busDAO.listar().stream()
+                .filter(b -> "ACTIVO".equalsIgnoreCase(b.getEstado()))
+                .toList();
+        List<Chofer> choferes = choferDAO.listar();
+
+        if (busesActivos.isEmpty() || choferes.isEmpty()) {
+            throw new IllegalArgumentException("Se necesita al menos un bus ACTIVO y un chofer registrado.");
+        }
+
+        // 2. HashMap: indexar intervalos ocupados existentes en O(1) por idBus e idChofer
+        Map<Integer, List<LocalDateTime[]>> ocupadosBus = new HashMap<>();
+        Map<Integer, List<LocalDateTime[]>> ocupadosChofer = new HashMap<>();
+
+        for (Viaje v : viajeDAO.listar()) {
+            if (CANCELADO.equalsIgnoreCase(v.getEstado()) || FINALIZADO.equalsIgnoreCase(v.getEstado())) {
+                continue;
+            }
+            if (v.getFechaSalida() == null || v.getHoraSalida() == null) continue;
+
+            LocalDateTime ini = LocalDateTime.of(v.getFechaSalida(), v.getHoraSalida());
+            long durMin = v.getDuracionHoras() != null
+                    ? Math.round(v.getDuracionHoras().doubleValue() * 60) + (Math.max(1, margenDescansoHoras) * 60L)
+                    : minutosBloqueo;
+            LocalDateTime fin = ini.plusMinutes(durMin);
+
+            ocupadosBus.computeIfAbsent(v.getIdBus(), k -> new ArrayList<>()).add(new LocalDateTime[]{ini, fin});
+            ocupadosChofer.computeIfAbsent(v.getIdChofer(), k -> new ArrayList<>()).add(new LocalDateTime[]{ini, fin});
+        }
+
+        // 3. PriorityQueue (Min-Heap): siempre prioriza el recurso con menos viajes y que se desocupa antes
+        Comparator<RecursoDisponible> comparador = Comparator
+                .comparingInt((RecursoDisponible r) -> r.viajesAsignados)
+                .thenComparing(r -> r.libreDesde);
+
+        PriorityQueue<RecursoDisponible> colaBuses = new PriorityQueue<>(comparador);
+        for (Bus b : busesActivos) {
+            int carga = ocupadosBus.getOrDefault(b.getId(), List.of()).size();
+            colaBuses.add(new RecursoDisponible(b.getId(), LocalDateTime.MIN, carga));
+        }
+
+        PriorityQueue<RecursoDisponible> colaChoferes = new PriorityQueue<>(comparador);
+        for (Chofer c : choferes) {
+            int carga = ocupadosChofer.getOrDefault(c.getId(), List.of()).size();
+            colaChoferes.add(new RecursoDisponible(c.getId(), LocalDateTime.MIN, carga));
+        }
+
+        // 4. Ordenar los horarios diarios cronológicamente
+        List<LocalTime> horasOrdenadas = horarios.stream()
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .map(LocalTime::parse)
+                .distinct()
+                .sorted()
+                .toList();
+
+        int creados = 0;
+        List<String> omitidos = new ArrayList<>();
+        LocalDateTime ahora = LocalDateTime.now(ZONA);
+        List<Viaje> viajesPorGuardar = new ArrayList<>();
+
+        // 5. Algoritmo Voraz: recorrer día por día y hora por hora asignando sin solapamientos
+        for (LocalDate fecha = fechaInicio; !fecha.isAfter(fechaFin); fecha = fecha.plusDays(1)) {
+            for (LocalTime hora : horasOrdenadas) {
+                LocalDateTime inicio = LocalDateTime.of(fecha, hora);
+                if (inicio.isBefore(ahora)) {
+                    omitidos.add(fecha + " " + hora + " (hora ya pasada)");
+                    continue;
+                }
+                LocalDateTime fin = inicio.plusMinutes(minutosBloqueo);
+
+                RecursoDisponible busElegido = extraerSinConflicto(colaBuses, ocupadosBus, inicio, fin);
+                RecursoDisponible choferElegido = extraerSinConflicto(colaChoferes, ocupadosChofer, inicio, fin);
+
+                if (busElegido == null || choferElegido == null) {
+                    if (busElegido != null) colaBuses.add(busElegido);
+                    if (choferElegido != null) colaChoferes.add(choferElegido);
+                    omitidos.add(fecha + " " + hora + " (sin bus o chofer libre)");
+                    continue;
+                }
+
+                // Guardar el viaje en PostgreSQL
+                Viaje nuevo = new Viaje();
+                nuevo.setIdRuta(idRuta);
+                nuevo.setIdBus(busElegido.id);
+                nuevo.setIdChofer(choferElegido.id);
+                nuevo.setFechaSalida(fecha);
+                nuevo.setHoraSalida(hora);
+                nuevo.setEstado(PROGRAMADO);
+                viajesPorGuardar.add(nuevo);
+                creados++;
+
+                // Registrar el nuevo intervalo ocupado y devolver recursos a sus PriorityQueues
+                ocupadosBus.computeIfAbsent(busElegido.id, k -> new ArrayList<>()).add(new LocalDateTime[]{inicio, fin});
+                ocupadosChofer.computeIfAbsent(choferElegido.id, k -> new ArrayList<>()).add(new LocalDateTime[]{inicio, fin});
+
+                busElegido.viajesAsignados++;
+                busElegido.libreDesde = fin;
+                colaBuses.add(busElegido);
+
+                choferElegido.viajesAsignados++;
+                choferElegido.libreDesde = fin;
+                colaChoferes.add(choferElegido);
+            }
+        }
+
+        if (!viajesPorGuardar.isEmpty()) {
+            viajeDAO.insertarLote(viajesPorGuardar);
+        }
+        Map<String, Object> resumen = new LinkedHashMap<>();
+        resumen.put("creados", creados);
+        resumen.put("omitidos", omitidos.size());
+        resumen.put("detalleOmitidos", omitidos);
+        return resumen;
+    }
+
+    // Extrae de la PriorityQueue el primer recurso cuyo intervalo NO se solape con [inicio, fin]
+    private RecursoDisponible extraerSinConflicto(PriorityQueue<RecursoDisponible> cola,
+                                                  Map<Integer, List<LocalDateTime[]>> ocupados,
+                                                  LocalDateTime inicio, LocalDateTime fin) {
+        List<RecursoDisponible> descartados = new ArrayList<>();
+        RecursoDisponible elegido = null;
+
+        while (!cola.isEmpty()) {
+            RecursoDisponible candidato = cola.poll();
+            if (!tieneSolapamiento(ocupados.get(candidato.id), inicio, fin)) {
+                elegido = candidato;
+                break;
+            }
+            descartados.add(candidato);
+        }
+        cola.addAll(descartados);
+        return elegido;
+    }
+
+    // Validación matemática de intervalos: dos bloques [A1, A2] y [B1, B2] chocan si A1 < B2 && B1 < A2
+    private boolean tieneSolapamiento(List<LocalDateTime[]> intervalos, LocalDateTime inicio, LocalDateTime fin) {
+        if (intervalos == null) return false;
+        for (LocalDateTime[] bloque : intervalos) {
+            if (inicio.isBefore(bloque[1]) && bloque[0].isBefore(fin)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

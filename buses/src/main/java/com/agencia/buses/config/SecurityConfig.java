@@ -85,7 +85,7 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers("/index.html", "/buses.js", "/rutas.html", "/rutas.js",
                                 "/viajes.html", "/viajes.js", "/personal.html", "/personal.js",
-                                "/reportes.html", "/reportes.js").hasRole("ADMIN")
+                                "/reportes.html", "/reportes.js", "/paginacion.js").hasRole("ADMIN")
                         .requestMatchers("/pasajero.html", "/pasajero.js", "/reservas.html", "/reservas.js")
                         .hasAnyRole("CLIENTE", "ADMIN")
                         .requestMatchers("/chofer.html", "/chofer.js").hasRole("CHOFER")

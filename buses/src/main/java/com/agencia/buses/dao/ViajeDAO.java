@@ -8,6 +8,7 @@ import java.sql.*;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.List;
 
 // Solo SQL (JDBC) sobre la tabla "viaje". Ninguna regla de negocio aquí.
 @Repository
@@ -207,5 +208,34 @@ public class ViajeDAO implements IViajeDAO {
         }
         String numero = valor.trim().replaceAll("(?i)\\s*(horas?|hrs?)\\s*$", "").trim();
         return new java.math.BigDecimal(numero);
+    }
+
+    @Override
+    public void insertarLote(List<Viaje> viajes) throws SQLException {
+        if (viajes == null || viajes.isEmpty())
+            return;
+
+        String sql = "INSERT INTO viaje (id_ruta, id_bus, id_chofer, fecha_salida, hora_salida, estado) "
+                + "VALUES (?, ?, ?, ?, ?, ?)";
+
+        try (Connection conn = db.getConnection()) {
+            conn.setAutoCommit(false); // Inicia transacción (todo o nada)
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                for (Viaje v : viajes) {
+                    ps.setInt(1, v.getIdRuta());
+                    ps.setInt(2, v.getIdBus());
+                    ps.setInt(3, v.getIdChofer());
+                    ps.setDate(4, Date.valueOf(v.getFechaSalida()));
+                    ps.setTime(5, Time.valueOf(v.getHoraSalida()));
+                    ps.setString(6, v.getEstado());
+                    ps.addBatch();
+                }
+                ps.executeBatch(); // Envía todos los viajes en un solo paquete a PostgreSQL
+                conn.commit();
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            }
+        }
     }
 }

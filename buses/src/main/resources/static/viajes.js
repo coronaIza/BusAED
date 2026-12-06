@@ -16,6 +16,15 @@ const btnGuardar = document.getElementById("btnGuardar");
 const btnCancelar = document.getElementById("btnCancelar");
 const tabla = document.getElementById("tabla");
 const mensaje = document.getElementById("mensaje");
+let todosLosViajes = [];
+let filtroEstadoActual = "PROGRAMADO";
+let paginaActual = 1;
+const FILAS_POR_PAGINA = 7;
+
+const infoPaginacion = document.getElementById("infoPaginacion");
+const indicadorPagina = document.getElementById("indicadorPagina");
+const btnAnterior = document.getElementById("btnAnterior");
+const btnSiguiente = document.getElementById("btnSiguiente");
 
 async function tokenCsrf() {
     const respuesta = await fetch("/api/auth/csrf");
@@ -73,6 +82,8 @@ async function cargarListas() {
 
         llenarSelect(campoRuta, rutas,
             function (r) { return r.origen + " → " + r.destino; }, "Ruta");
+        llenarSelect(document.getElementById("autoRuta"), rutas,
+            function (r) { return r.origen + " → " + r.destino; }, "Selecciona una ruta");
         llenarSelect(campoBus, buses.filter(function (b) { return (b.estado || "").toUpperCase() === "ACTIVO"; }),
             function (b) { return b.placa + " - " + b.modelo; }, "Bus");
         // 3. Llenamos el select directamente con los datos del chofer
@@ -99,12 +110,15 @@ async function cargarViajes(mensajeExito) {
             );
             return false;
         }
-        const viajes = await respuesta.json();
-        dibujarTabla(viajes);
+
+        todosLosViajes = await respuesta.json();
+        dibujarTabla();
+
         if (mensajeExito) {
             mostrarMensaje(mensajeExito, false);
         }
         return true;
+
     } catch (e) {
         const error = "No se pudo conectar con el servidor";
         mostrarMensaje(
@@ -125,36 +139,74 @@ function crearBoton(texto, claseCss, iconoClase, accion) {
     return boton;
 }
 
-function dibujarTabla(viajes) {
+function dibujarTabla() {
+    const filtrados = todosLosViajes.filter(
+        v => (v.estado || "").toUpperCase() === filtroEstadoActual
+    );
+
+    const totalPaginas = Math.max(1, Math.ceil(filtrados.length / FILAS_POR_PAGINA));
+    if (paginaActual > totalPaginas) paginaActual = totalPaginas;
+
+    const inicio = (paginaActual - 1) * FILAS_POR_PAGINA;
+    const pagina = filtrados.slice(inicio, inicio + FILAS_POR_PAGINA);
+
     tabla.innerHTML = "";
-    viajes.forEach(function (viaje) {
-        const fila = document.createElement("tr");
+    if (pagina.length === 0) {
+        tabla.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-4">No hay viajes en esta categoría.</td></tr>`;
+    } else {
+        pagina.forEach(function (viaje) {
+            const fila = document.createElement("tr");
 
-        [viaje.id, viaje.origen + " → " + viaje.destino, viaje.fechaSalida,
-            (viaje.horaSalida || "").substring(0, 5), viaje.placaBus, viaje.nombreChofer, viaje.estado]
-            .forEach(function (valor) {
-                const celda = document.createElement("td");
-                celda.textContent = valor;
-                fila.appendChild(celda);
-            });
+            [viaje.id, viaje.origen + " → " + viaje.destino, viaje.fechaSalida,
+                (viaje.horaSalida || "").substring(0, 5), viaje.placaBus, viaje.nombreChofer, viaje.estado]
+                .forEach(function (valor) {
+                    const celda = document.createElement("td");
+                    celda.textContent = valor;
+                    fila.appendChild(celda);
+                });
 
-        const acciones = document.createElement("td");
+            const acciones = document.createElement("td");
 
-        if (viaje.estado === "PROGRAMADO") {
-            acciones.appendChild(crearBoton("Editar", "btn-primary", "bi bi-pencil", function () { prepararEdicion(viaje); }));
-            acciones.appendChild(crearBoton("Iniciar", "btn-success", "bi bi-play-fill", function () { cambiarEstado(viaje.id, "EN CURSO"); }));
-            acciones.appendChild(crearBoton("Cancelar", "btn-secondary", "bi bi-x-circle", function () { cambiarEstado(viaje.id, "CANCELADO"); }));
-        }
-        if (viaje.estado === "EN CURSO") {
-            acciones.appendChild(crearBoton("Finalizar", "btn-danger", "bi bi-check-circle", function () { cambiarEstado(viaje.id, "FINALIZADO"); }));
-        }
-        if (viaje.estado === "PROGRAMADO" || viaje.estado === "CANCELADO") {
-            acciones.appendChild(crearBoton("Eliminar", "btn-danger", "bi bi-trash", function () { eliminarViaje(viaje.id); }));
-        }
+            if (viaje.estado === "PROGRAMADO") {
+                const grupo = document.createElement("div");
+                grupo.className = "d-inline-flex align-items-center gap-1";
 
-        fila.appendChild(acciones);
-        tabla.appendChild(fila);
-    });
+                grupo.appendChild(crearBoton("Editar", "btn-primary", "bi bi-pencil", function () {
+                    prepararEdicion(viaje);
+                }));
+
+                const dropdown = document.createElement("div");
+                dropdown.className = "dropdown";
+                dropdown.innerHTML = `
+                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Más opciones">
+                        <i class="bi bi-three-dots-vertical"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                        <li>
+                            <button type="button" class="dropdown-item text-danger btn-cancelar-viaje">
+                                <i class="bi bi-x-circle me-2"></i>Cancelar viaje
+                            </button>
+                        </li>
+                    </ul>`;
+                dropdown.querySelector(".btn-cancelar-viaje").addEventListener("click", function () {
+                    cambiarEstado(viaje.id, "CANCELADO");
+                });
+
+                grupo.appendChild(dropdown);
+                acciones.appendChild(grupo);
+            } else {
+                acciones.innerHTML = '<span class="text-muted small">—</span>';
+            }
+
+            fila.appendChild(acciones);
+            tabla.appendChild(fila); // <-- Esta es la línea que inserta la fila en la tabla
+        });
+    }
+
+    infoPaginacion.textContent = `Mostrando ${pagina.length} de ${filtrados.length} viaje(s)`;
+    indicadorPagina.textContent = `Página ${paginaActual} de ${totalPaginas}`;
+    btnAnterior.disabled = paginaActual <= 1;
+    btnSiguiente.disabled = paginaActual >= totalPaginas;
 }
 
 // Al enviar el formulario: si hay id es una edición (PUT), si no es un viaje nuevo (POST)
@@ -195,11 +247,20 @@ formulario.addEventListener("submit", async function (evento) {
     }
 });
 
-// PATCH /api/viajes/{id}/estado -> iniciar, finalizar o cancelar
+// PATCH /api/viajes/{id}/estado -> actualiza en memoria para respuesta inmediata
 async function cambiarEstado(id, estado) {
     if (!confirm("¿Cambiar el viaje " + id + " a " + estado + "?")) {
         return;
     }
+
+    // 1. Actualización visual inmediata (optimista)
+    const viajeLocal = todosLosViajes.find(v => v.id === id);
+    const estadoAnterior = viajeLocal ? viajeLocal.estado : null;
+    if (viajeLocal) {
+        viajeLocal.estado = estado;
+        dibujarTabla();
+    }
+
     try {
         const respuesta = await fetch(URL_API + "/" + id + "/estado", {
             method: "PATCH",
@@ -209,12 +270,23 @@ async function cambiarEstado(id, estado) {
             },
             body: JSON.stringify({ estado: estado })
         });
+
         if (!respuesta.ok) {
+            // Si falló en el servidor, revertimos el cambio en pantalla
+            if (viajeLocal) {
+                viajeLocal.estado = estadoAnterior;
+                dibujarTabla();
+            }
             mostrarMensaje(await textoDeError(respuesta), true);
             return;
         }
-        await cargarViajes("Viaje " + id + ": " + estado);
+
+        mostrarMensaje("Viaje " + id + ": " + estado, false);
     } catch (e) {
+        if (viajeLocal) {
+            viajeLocal.estado = estadoAnterior;
+            dibujarTabla();
+        }
         mostrarMensaje("No se pudo conectar con el servidor", true);
     }
 }
@@ -262,6 +334,85 @@ btnCancelar.addEventListener("click", limpiarFormulario);
 
 // No se pueden programar viajes en fechas pasadas (el backend también lo valida).
 campoFecha.min = new Date().toISOString().substring(0, 10);
+document.querySelectorAll("[data-filtro-estado]").forEach(btn => {
+    btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-filtro-estado]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        filtroEstadoActual = btn.dataset.filtroEstado;
+        paginaActual = 1;
+        dibujarTabla();
+    });
+});
+
+btnAnterior.addEventListener("click", () => {
+    if (paginaActual > 1) {
+        paginaActual--;
+        dibujarTabla();
+    }
+});
+
+btnSiguiente.addEventListener("click", () => {
+    paginaActual++;
+    dibujarTabla();
+});
+
+const autoFechaInicio = document.getElementById("autoFechaInicio");
+const autoFechaFin = document.getElementById("autoFechaFin");
+const hoy = new Date().toISOString().substring(0, 10);
+autoFechaInicio.min = hoy;
+autoFechaFin.min = hoy;
+
+document.getElementById("formAuto").addEventListener("submit", async function (e) {
+    e.preventDefault();
+
+    const btnGenerar = this.querySelector('button[type="submit"]');
+    const textoOriginal = btnGenerar.innerHTML;
+
+    const horarios = document.getElementById("autoHorarios").value
+        .split(",")
+        .map(h => h.trim())
+        .filter(Boolean);
+
+    const payload = {
+        idRuta: parseInt(document.getElementById("autoRuta").value),
+        fechaInicio: autoFechaInicio.value,
+        fechaFin: autoFechaFin.value,
+        horarios: horarios,
+        margenDescansoHoras: parseInt(document.getElementById("autoMargen").value) || 2
+    };
+
+    // Activar estado de carga y evitar doble clic
+    btnGenerar.disabled = true;
+    btnGenerar.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Generando...`;
+
+    try {
+        const respuesta = await fetch(URL_API + "/programar-automatico", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-XSRF-TOKEN": await tokenCsrf()
+            },
+            body: JSON.stringify(payload)
+        });
+
+        if (!respuesta.ok) {
+            mostrarMensaje(await textoDeError(respuesta), true);
+            return;
+        }
+
+        const res = await respuesta.json();
+        bootstrap.Modal.getInstance(document.getElementById("modalAuto")).hide();
+        const texto = `Programación automática lista: ${res.creados} viaje(s) creado(s)` +
+            (res.omitidos > 0 ? `, ${res.omitidos} omitido(s) por falta de flota/chofer.` : " sin conflictos.");
+        await cargarViajes(texto);
+    } catch (err) {
+        mostrarMensaje("No se pudo conectar con el servidor", true);
+    } finally {
+        // Restaurar el botón siempre (haya éxito o error)
+        btnGenerar.disabled = false;
+        btnGenerar.innerHTML = textoOriginal;
+    }
+});
 
 // Al abrir la página: primero las listas desplegables y luego la tabla de viajes
 cargarListas().then(function () { cargarViajes(); });
