@@ -1,21 +1,34 @@
 const mensaje = document.getElementById("mensaje");
 let viajes = [];
 let usuarioActual = null;
-
-// [CAMBIO 1] Bandera para controlar que NO se muestren viajes hasta que el usuario presione "Buscar"
 let busquedaRealizada = false;
 
-// Escapa texto de usuarios (nombres, destinatarios...) antes de ponerlo dentro de innerHTML.
+let gruposPendientesActuales = {};
+let grupoEnPago = null;
+let intervaloContador = null;
+let ticketsCargados = {};
+const MINUTOS_EXPIRACION = 15;
+
 function esc(valor) {
   const d = document.createElement("div");
   d.textContent = valor == null ? "" : String(valor);
   return d.innerHTML;
 }
 
-function mostrarMensaje(texto, tipo = "info") {
+// Temporizador de Alerts
+let temporizadorMensaje = null;
+
+function mostrarMensaje(texto, tipo = "info", duracionMs = 4000) {
+  if (temporizadorMensaje) clearTimeout(temporizadorMensaje);
   mensaje.className = `alert alert-${tipo}`;
   mensaje.textContent = texto;
   mensaje.classList.remove("d-none");
+
+  if (duracionMs > 0) {
+    temporizadorMensaje = setTimeout(() => {
+      mensaje.classList.add("d-none");
+    }, duracionMs);
+  }
 }
 
 async function csrf() {
@@ -37,14 +50,10 @@ async function cargarViajes() {
   const respuesta = await fetch("/api/viajes");
   if (!respuesta.ok) throw new Error("No se pudieron cargar los viajes");
   viajes = await respuesta.json();
-
-  // [CAMBIO 2] En lugar de llamar a renderViajes() al cargar la página,
-  // llenamos el autocompletado de ciudades y mostramos el mensaje inicial de bienvenida.
   llenarSugerenciasCiudades();
   mostrarEstadoInicial();
 }
 
-// [CAMBIO 3] Nueva función: llena los <datalist> de Origen y Destino solo con viajes PROGRAMADOS
 function llenarSugerenciasCiudades() {
   const programados = viajes.filter(v => (v.estado || "").toUpperCase() === "PROGRAMADO");
   const origenes = [...new Set(programados.map(v => v.origen).filter(Boolean))].sort();
@@ -56,7 +65,6 @@ function llenarSugerenciasCiudades() {
   if (dlDestino) dlDestino.innerHTML = destinos.map(c => `<option value="${esc(c)}">`).join("");
 }
 
-// [CAMBIO 4] Nueva función: oculta la barra de filtros secundarios y muestra el estado inicial vacío
 function mostrarEstadoInicial() {
   document.getElementById("barraFiltrosResultados").classList.add("d-none");
   document.getElementById("tarjetasViajes").innerHTML = `
@@ -106,7 +114,6 @@ async function renderViajes() {
   const horario = document.getElementById("filtroHorario").value;
   const orden = document.getElementById("filtroPrecio").value;
 
-  // Activar estado de carga
   btnBuscar.disabled = true;
   btnBuscar.innerHTML = `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>`;
   mostrarCargandoBusqueda();
@@ -137,7 +144,6 @@ async function renderViajes() {
       lista.sort((a, b) => Number(a.duracionHoras || 999) - Number(b.duracionHoras || 999));
     }
 
-    // Consultamos la disponibilidad en paralelo y aseguramos un mínimo de 350ms para que la animación no parpadee
     const [cuposLista] = await Promise.all([
       Promise.all(lista.map(v => disponibilidad(v.id))),
       new Promise(r => setTimeout(r, 350))
@@ -149,16 +155,10 @@ async function renderViajes() {
       barraFiltros.classList.add("d-none");
       contenedor.innerHTML = `
         <div class="yl-empty-state shadow-sm">
-          <div class="yl-empty-icon">
-            <i class="bi bi-x-circle"></i>
-          </div>
+          <div class="yl-empty-icon"><i class="bi bi-x-circle"></i></div>
           <h5 class="fw-bold text-dark mb-2">¡Lo sentimos!</h5>
-          <p class="text-muted mb-2">
-            Este servicio no está disponible en la fecha que seleccionaste. Por favor intenta con otra fecha.
-          </p>
-          <button type="button" id="btnExplorarOtrasRutas" class="yl-empty-bubble">
-            ¡Intenta explorando otras rutas!
-          </button>
+          <p class="text-muted mb-2">Este servicio no está disponible en la fecha que seleccionaste. Por favor intenta con otra fecha.</p>
+          <button type="button" id="btnExplorarOtrasRutas" class="yl-empty-bubble">¡Intenta explorando otras rutas!</button>
         </div>`;
 
       document.getElementById("btnExplorarOtrasRutas").addEventListener("click", () => {
@@ -211,7 +211,8 @@ async function renderViajes() {
 function activarTab(nombre) {
   document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("active", b.dataset.tab === nombre));
   ["disponibles", "reservas", "historial", "comprobantes"].forEach(p =>
-      document.getElementById(`panel-${p}`).classList.toggle("d-none", p !== nombre));
+    document.getElementById(`panel-${p}`).classList.toggle("d-none", p !== nombre)
+  );
 
   if (nombre === "reservas") cargarMisReservasPasajero();
   if (nombre === "historial") cargarHistorialPasajero();
@@ -220,15 +221,12 @@ function activarTab(nombre) {
 
 document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => activarTab(b.dataset.tab)));
 
-// [CAMBIO 11] La búsqueda ahora se dispara únicamente al enviar el formulario (botón "Buscar")
-// en lugar de filtrar en cada tecla que se escribe.
 document.getElementById("formBuscarViajes").addEventListener("submit", (e) => {
   e.preventDefault();
   busquedaRealizada = true;
   renderViajes();
 });
 
-// [CAMBIO 12] Los filtros secundarios (horario y orden) actualizan los resultados ya buscados
 ["filtroHorario", "filtroPrecio"].forEach(id =>
   document.getElementById(id).addEventListener("change", renderViajes)
 );
@@ -240,17 +238,11 @@ document.getElementById("btnSalir").addEventListener("click", async () => {
   } catch (error) { mostrarMensaje(error.message, "danger"); }
 });
 
-// Bloquear fechas anteriores al día de hoy en el calendario de búsqueda
 const hoy = new Date();
 const fechaMinima = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
 const inputFecha = document.getElementById("buscarFecha");
-if (inputFecha) {
-  inputFecha.min = fechaMinima;
-}
+if (inputFecha) inputFecha.min = fechaMinima;
 
-Promise.all([cargarUsuario(), cargarViajes()]).catch(error => mostrarMensaje(error.message, "danger"));
-
-// Datos del viaje de una reserva o venta: ruta y fecha/hora de salida.
 function datosViaje(idViaje) {
   const viaje = viajes.find(v => String(v.id) === String(idViaje));
   return {
@@ -260,126 +252,348 @@ function datosViaje(idViaje) {
   };
 }
 
-// Tarjeta de una reserva hecha en la pantalla "Reserva de pasajes".
-function tarjetaReserva(r) {
-  const estado = (r.estado || "RESERVADO").toUpperCase();
-  const cancelada = estado.startsWith("CANCELAD");
-  const pagada = estado === "PAGADO" || estado === "COMPLETADO";
-  const cabecera = cancelada ? "bg-danger text-white" : pagada ? "bg-success text-white" : "bg-warning text-dark";
-  const viaje = datosViaje(r.idViaje);
-  const nombre = r.nombrePasajero && r.nombrePasajero !== r.correoCliente
-    ? r.nombrePasajero
-    : (usuarioActual && usuarioActual.nombre) || r.correoCliente || "Pasajero";
-  const etiquetaMonto = cancelada ? "Monto:" : pagada ? "Total pagado:" : "Monto a pagar:";
-  const colorMonto = cancelada ? "text-secondary" : pagada ? "text-success" : "text-dark";
-  const vence = !cancelada && !pagada && r.fechaVencimiento
-    ? `<p class="mb-2 text-danger small"><i class="bi bi-hourglass-split"></i> Pagar antes del <strong>${esc(r.fechaVencimiento.substring(0, 16).replace("T", " "))}</strong></p>`
-    : "";
-  return `
-    <div class="col-md-6 col-lg-4">
-      <div class="card border-0 shadow-sm h-100">
-        <div class="card-header ${cabecera} d-flex justify-content-between align-items-center">
-          <span class="fw-bold font-monospace">RES-${String(r.id).padStart(6, "0")}</span>
-          <span class="badge bg-light text-dark">${esc(estado)}</span>
-        </div>
-        <div class="card-body">
-          <h5 class="card-title text-dark mb-3"><i class="bi bi-ticket-perforated"></i> Reserva de Viaje</h5>
-          <p class="mb-2"><strong>Pasajero:</strong> ${esc(nombre)}</p>
-          <p class="mb-2"><strong>Ruta:</strong> ${esc(viaje.ruta)}</p>
-          <p class="mb-2"><strong>Salida:</strong> ${esc(viaje.salida)}</p>
-          <p class="mb-2"><strong>Asiento:</strong> #${r.numeroAsiento}</p>
-          ${vence}
-          <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
-            <span class="text-muted small">${etiquetaMonto}</span>
-            <span class="${colorMonto} fw-bold fs-4">S/ ${viaje.precio.toFixed(2)}</span>
-          </div>
-        </div>
-      </div>
-    </div>`;
+function agruparCompras(listaVentas) {
+  const ordenadas = [...listaVentas].sort((a, b) =>
+    String(a.fechaVenta || "").localeCompare(String(b.fechaVenta || ""))
+  );
+  const grupos = [];
+
+  ordenadas.forEach(v => {
+    const t = v.fechaVenta ? new Date(v.fechaVenta).getTime() : 0;
+    const ultimo = grupos[grupos.length - 1];
+    if (
+      ultimo &&
+      String(ultimo.idViaje) === String(v.idViaje) &&
+      Math.abs(t - ultimo.timestamp) <= 120000
+    ) {
+      ultimo.items.push(v);
+      ultimo.total += Number(v.total || 0);
+    } else {
+      grupos.push({
+        clave: `GRP-${v.id}`,
+        idViaje: v.idViaje,
+        fechaVenta: v.fechaVenta,
+        timestamp: t,
+        items: [v],
+        total: Number(v.total || 0)
+      });
+    }
+  });
+  return grupos.reverse();
 }
 
-async function cargarComprobantesPasajero() {
-  const contenedor = document.getElementById("panel-comprobantes");
-  if (!contenedor) return;
-  try {
-    contenedor.innerHTML = '<div class="alert alert-info">Cargando comprobantes...</div>';
+// =========================================================
+// LIBERACIÓN REAL DE ASIENTOS (usa DELETE /api/reservas/{id})
+// =========================================================
+async function anularVentasDeGrupo(items, token) {
+  for (const v of items) {
+    const idTarget = v.idReserva || v.id;
+    const resp = await fetch(`/api/reservas/${idTarget}`, {
+      method: "DELETE",
+      headers: { "X-XSRF-TOKEN": token }
+    });
+    if (!resp.ok && resp.status !== 204 && resp.status !== 404) {
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err.error || "No se pudo liberar el asiento");
+    }
+  }
+}
 
-    // Los viajes dan la ruta, la fecha/hora de salida y el precio de cada reserva.
+// =========================================================
+// PESTAÑA 2: MIS RESERVAS (Agrupadas + Contador 15 min)
+// =========================================================
+async function cargarMisReservasPasajero() {
+  const contenedor = document.getElementById("panel-reservas");
+  if (!contenedor) return;
+  if (intervaloContador) clearInterval(intervaloContador);
+
+  try {
+    contenedor.innerHTML = '<div class="alert alert-info">Cargando tus reservas pendientes...</div>';
     if (!viajes.length) {
-      const respViajes = await fetch("/api/viajes");
-      if (respViajes.ok) viajes = await respViajes.json();
+      const respV = await fetch("/api/viajes");
+      if (respV.ok) viajes = await respV.json();
     }
 
-    const [respReservas, respVentas, respEncomiendas] = await Promise.all([
-      fetch("/api/reservas/mis-reservas"),
-      fetch("/api/ventas/mis-comprobantes"),
-      fetch("/api/encomiendas/mis-encomiendas")
-    ]);
-
-    const reservas = respReservas.ok ? await respReservas.json() : [];
+    const respVentas = await fetch("/api/ventas/mis-comprobantes");
     const ventas = respVentas.ok ? await respVentas.json() : [];
-    const encomiendas = respEncomiendas.ok ? await respEncomiendas.json() : [];
+    const pendientes = ventas.filter(v => ["PENDIENTE", "RESERVADO"].includes((v.estado || "").toUpperCase()));
 
-    reservas.sort((a, b) => String(b.fechaReserva || "").localeCompare(String(a.fechaReserva || "")));
+    const ahora = Date.now();
+    const vigentes = [];
+    const expiradas = [];
 
-    const pagadasV = ventas.filter(v => {
-      const est = (v.estado || "").toUpperCase();
-      return est === "PAGADO" || est === "COMPLETADO";
+    pendientes.forEach(v => {
+      const creado = v.fechaVenta ? new Date(v.fechaVenta).getTime() : ahora;
+      if (ahora - creado >= MINUTOS_EXPIRACION * 60 * 1000) {
+        expiradas.push(v);
+      } else {
+        vigentes.push(v);
+      }
     });
 
-    const pagadasE = encomiendas.filter(e => {
-      const est = (e.estado || "").toUpperCase();
-      return est === "ENTREGADO" || est === "PAGADO" || est === "COMPLETADO";
-    });
+    if (expiradas.length) {
+      const token = await csrf();
+      await anularVentasDeGrupo(expiradas, token);
+    }
 
-    if (!pagadasV.length && !pagadasE.length) {
-      contenedor.innerHTML = '<div class="alert alert-secondary">Aún no tienes comprobantes. Cuando pagues una reserva aparecerá aquí.</div>';
+    if (!vigentes.length) {
+      contenedor.innerHTML = `
+        <div class="text-center py-5 bg-white rounded-4 border">
+          <i class="bi bi-ticket-detailed text-muted fs-1"></i>
+          <h5 class="mt-3 mb-1">No tienes reservas pendientes de pago</h5>
+          <p class="text-muted mb-3">Cuando reserves asientos en un bus aparecerán aquí agrupados para que puedas pagarlos.</p>
+          <button class="btn btn-danger px-4" onclick="activarTab('disponibles')">Buscar pasajes</button>
+        </div>`;
       return;
     }
 
-    let html = '<div class="row g-4">';
-    // Las reservas pendientes ya no se muestran aquí: se pagan desde "Mis reservas"
-    // y, una vez pagadas, aparecen abajo como comprobante.
+    const grupos = agruparCompras(vigentes);
+    gruposPendientesActuales = {};
+    grupos.forEach(g => { gruposPendientesActuales[g.clave] = g; });
 
-    pagadasV.forEach(v => {
-      const viaje = datosViaje(v.idViaje || v.id_viaje);
+    let html = '<div class="row g-4">';
+    grupos.forEach(g => {
+      const viaje = datosViaje(g.idViaje);
+      const expiraEn = g.timestamp + MINUTOS_EXPIRACION * 60 * 1000;
+
+      const filasPasajeros = g.items.map(item => `
+        <div class="py-2 border-bottom small">
+          <div class="d-flex justify-content-between align-items-center gap-2">
+            <span class="text-break"><strong>Pasajero:</strong> ${esc(item.nombreCliente || "Pasajero")}</span>
+            <span class="badge bg-dark flex-shrink-0">Asiento #${item.numeroAsiento}</span>
+          </div>
+          <div class="d-flex justify-content-between text-muted mt-1">
+            <span>Viaje: #${g.idViaje}</span>
+            <span>Precio asiento: <strong>S/ ${Number(item.total || 0).toFixed(2)}</strong></span>
+          </div>
+        </div>
+      `).join("");
+
       html += `
-        <div class="col-md-6 col-lg-4">
-          <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
-              <span class="fw-bold font-monospace">${esc(v.comprobante || "CB-GENERADO")}</span>
-              <span class="badge bg-light text-dark">PAGADO</span>
+        <div class="col-md-6" id="card-${g.clave}">
+          <div class="card border-0 shadow-sm h-100 rounded-4 overflow-hidden">
+            <div class="card-header bg-warning text-dark d-flex justify-content-between align-items-center py-3">
+              <div>
+                <div class="fw-bold">${esc(viaje.ruta)}</div>
+                <div class="small">${esc(viaje.salida)} hrs</div>
+              </div>
+              <span class="badge bg-dark text-warning fs-6 font-monospace contador-expira"
+                    data-expira="${expiraEn}" data-clave="${g.clave}">15:00</span>
             </div>
-            <div class="card-body">
-              <h5 class="card-title text-dark mb-3"><i class="bi bi-receipt"></i> Comprobante de Viaje</h5>
-              <p class="mb-2"><strong>Pasajero:</strong> ${esc(v.nombreCliente || "Cliente")}</p>
-              <p class="mb-2"><strong>Ruta:</strong> ${esc(viaje.ruta)}</p>
-              <p class="mb-2"><strong>Salida:</strong> ${esc(viaje.salida)}</p>
-              <p class="mb-2"><strong>Asiento:</strong> #${v.numeroAsiento || v.id_asiento}</p>
-              <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
-                <span class="text-muted small">Total pagado:</span>
-                <span class="text-success fw-bold fs-4">S/ ${Number(v.total || v.precio || 0).toFixed(2)}</span>
+            <div class="card-body d-flex flex-column justify-content-between">
+              <div>
+                <div class="small text-danger fw-semibold mb-2">
+                  <i class="bi bi-hourglass-split"></i> Tiempo restante para pagar antes de liberar asientos
+                </div>
+                ${filasPasajeros}
+              </div>
+              <div class="mt-3 pt-2">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                  <span class="text-muted fw-semibold">Total (${g.items.length} asiento/s):</span>
+                  <span class="text-danger fw-bold fs-4">S/ ${g.total.toFixed(2)}</span>
+                </div>
+                <div class="d-flex gap-2">
+                  <button class="btn btn-danger flex-grow-1 fw-bold" onclick="abrirPasarelaPago('${g.clave}')">
+                    <i class="bi bi-credit-card me-1"></i> Pagar Ahora
+                  </button>
+                  <button class="btn btn-outline-secondary" onclick="cancelarGrupoReserva('${g.clave}')" title="Cancelar reserva">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
         </div>`;
     });
+    html += '</div>';
+    contenedor.innerHTML = html;
 
-    pagadasE.forEach(e => {
+    iniciarRelojExpiracion();
+  } catch (err) {
+    contenedor.innerHTML = `<div class="alert alert-danger">Error: ${esc(err.message)}</div>`;
+  }
+}
+
+function iniciarRelojExpiracion() {
+  const actualizar = async () => {
+    const badges = document.querySelectorAll(".contador-expira");
+    if (!badges.length) {
+      clearInterval(intervaloContador);
+      return;
+    }
+    for (const badge of badges) {
+      const restanteMs = Number(badge.dataset.expira) - Date.now();
+      if (restanteMs <= 0) {
+        const clave = badge.dataset.clave;
+        const grupo = gruposPendientesActuales[clave];
+        if (grupo) {
+          delete gruposPendientesActuales[clave];
+          try {
+            const token = await csrf();
+            await anularVentasDeGrupo(grupo.items, token);
+          } catch (_) {}
+          document.getElementById(`card-${clave}`)?.remove();
+          mostrarMensaje("Una reserva expiró por falta de pago y sus asientos fueron liberados.", "warning");
+          if (Object.keys(gruposPendientesActuales).length === 0) {
+            cargarMisReservasPasajero();
+          }
+        }
+      } else {
+        const min = Math.floor(restanteMs / 60000);
+        const seg = Math.floor((restanteMs % 60000) / 1000);
+        badge.textContent = `${String(min).padStart(2, "0")}:${String(seg).padStart(2, "0")}`;
+      }
+    }
+  };
+  actualizar();
+  intervaloContador = setInterval(actualizar, 1000);
+}
+
+async function cancelarGrupoReserva(clave) {
+  const grupo = gruposPendientesActuales[clave];
+  if (!grupo || !confirm("¿Deseas cancelar esta reserva y liberar los asientos?")) return;
+
+  try {
+    const token = await csrf();
+    await anularVentasDeGrupo(grupo.items, token);
+    delete gruposPendientesActuales[clave];
+    document.getElementById(`card-${clave}`)?.remove();
+    mostrarMensaje("Reserva cancelada y asientos liberados correctamente.", "success");
+    await cargarMisReservasPasajero();
+  } catch (e) {
+    mostrarMensaje(e.message || "No se pudo cancelar la reserva.", "danger");
+  }
+}
+
+function abrirPasarelaPago(clave) {
+  const grupo = gruposPendientesActuales[clave];
+  if (!grupo) return;
+  grupoEnPago = grupo;
+
+  const viaje = datosViaje(grupo.idViaje);
+  const asientosTxt = grupo.items.map(i => `#${i.numeroAsiento}`).join(", ");
+  document.getElementById("resumenModalPago").innerHTML = `
+    <div class="d-flex justify-content-between align-items-center">
+      <div>
+        <div class="fw-bold text-dark">${esc(viaje.ruta)}</div>
+        <div class="small text-muted">${esc(viaje.salida)} hrs · Asientos: <strong>${asientosTxt}</strong></div>
+      </div>
+      <div class="fs-4 fw-bold text-danger">S/ ${grupo.total.toFixed(2)}</div>
+    </div>`;
+
+  const cip = "CIP-" + String(grupo.items[0].id).padStart(8, "0");
+  document.getElementById("codigoCipTexto").textContent = cip;
+  const datosQr = encodeURIComponent(`YALEMZ|${cip}|S/${grupo.total.toFixed(2)}`);
+  document.getElementById("qrPagoEfectivo").src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${datosQr}`;
+
+  bootstrap.Modal.getOrCreateInstance(document.getElementById("modalPasarelaPago")).show();
+}
+
+document.querySelectorAll(".btn-confirmar-pago").forEach(btn => {
+  btn.addEventListener("click", async () => {
+    if (!grupoEnPago) return;
+    const metodo = btn.dataset.metodo;
+
+    if (metodo === "YAPE") {
+      const cel = document.getElementById("yapeCelular").value.trim();
+      const cod = document.getElementById("yapeCodigo").value.trim();
+      if (!/^9\d{8}$/.test(cel)) {
+        alert("Ingresa un número de celular Yape válido de 9 dígitos.");
+        return;
+      }
+      if (!/^\d{6}$/.test(cod)) {
+        alert("Ingresa el código de aprobación Yape de 6 dígitos.");
+        return;
+      }
+    } else if (metodo === "TARJETA") {
+      const num = document.getElementById("tarjetaNumero").value.replace(/\s+/g, "");
+      const tit = document.getElementById("tarjetaTitular").value.trim();
+      const exp = document.getElementById("tarjetaExp").value.trim();
+      const cvv = document.getElementById("tarjetaCvv").value.trim();
+      if (num.length < 15 || !tit || exp.length < 4 || cvv.length < 3) {
+        alert("Completa todos los datos obligatorios de tu tarjeta.");
+        return;
+      }
+    }
+
+    const textoOriginal = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>Procesando pago...`;
+
+    try {
+      const token = await csrf();
+      await new Promise(r => setTimeout(r, 700));
+
+      for (const item of grupoEnPago.items) {
+        const resp = await fetch(`/api/ventas/${item.id}/pagar`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": token }
+        });
+        if (!resp.ok) throw new Error("No se pudo confirmar uno de los asientos.");
+      }
+
+      bootstrap.Modal.getInstance(document.getElementById("modalPasarelaPago")).hide();
+      mostrarMensaje("¡Asiento(s) reservado(s) y pagado(s) con éxito! Ya puedes ver tus tickets en Comprobantes.", "success");
+      await cargarMisReservasPasajero();
+    } catch (e) {
+      alert(e.message || "Error al procesar el pago.");
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = textoOriginal;
+    }
+  });
+});
+
+// =========================================================
+// PESTAÑA 3: HISTORIAL (Solo viajes PAGADOS + acompañantes)
+// =========================================================
+async function cargarHistorialPasajero() {
+  const contenedor = document.getElementById("panel-historial");
+  if (!contenedor) return;
+  try {
+    contenedor.innerHTML = '<div class="alert alert-info">Cargando historial de viajes...</div>';
+    if (!viajes.length) {
+      const respV = await fetch("/api/viajes");
+      if (respV.ok) viajes = await respV.json();
+    }
+
+    const respVentas = await fetch("/api/ventas/mis-comprobantes");
+    const ventas = respVentas.ok ? await respVentas.json() : [];
+    const pagadas = ventas.filter(v => ["PAGADO", "COMPLETADO"].includes((v.estado || "").toUpperCase()));
+
+    if (!pagadas.length) {
+      contenedor.innerHTML = '<div class="alert alert-secondary">Aún no tienes viajes pagados en tu historial.</div>';
+      return;
+    }
+
+    const grupos = agruparCompras(pagadas);
+    let html = '<div class="row g-4">';
+
+    grupos.forEach(g => {
+      const viaje = datosViaje(g.idViaje);
+      const pasajerosLista = g.items.map(i =>
+        `<li class="d-flex justify-content-between small py-1">
+          <span><i class="bi bi-person-check text-success me-1"></i>${esc(i.nombreCliente || "Pasajero")}</span>
+          <strong>Asiento #${i.numeroAsiento}</strong>
+        </li>`
+      ).join("");
+
       html += `
         <div class="col-md-6 col-lg-4">
-          <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
-              <span class="fw-bold font-monospace">ENC-#${e.id}</span>
-              <span class="badge bg-light text-dark">${esc(e.estado)}</span>
+          <div class="card border-0 shadow-sm h-100 rounded-4 overflow-hidden">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+              <span class="fw-bold">${esc(viaje.ruta)}</span>
+              <span class="badge bg-success">PAGADO</span>
             </div>
-            <div class="card-body">
-              <h5 class="card-title text-dark mb-3"><i class="bi bi-box-seam"></i> Encomienda</h5>
-              <p class="mb-2"><strong>Ruta:</strong> ${esc(e.origen)} → ${esc(e.destino)}</p>
-              <p class="mb-2"><strong>Destinatario:</strong> ${esc(e.destinatario)}</p>
-              <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
-                <span class="text-muted small">Costo:</span>
-                <span class="text-success fw-bold fs-4">S/ ${Number(e.precio || 0).toFixed(2)}</span>
+            <div class="card-body d-flex flex-column justify-content-between">
+              <div>
+                <p class="small text-muted mb-2"><i class="bi bi-calendar3 text-danger me-1"></i>${esc(viaje.salida)} hrs</p>
+                <div class="small fw-bold mb-1">Pasajeros (${g.items.length}):</div>
+                <ul class="list-unstyled mb-3 border-top pt-2">${pasajerosLista}</ul>
+              </div>
+              <div class="d-flex justify-content-between align-items-center border-top pt-2">
+                <span class="text-muted small">Monto total pagado:</span>
+                <span class="text-success fw-bold fs-5">S/ ${g.total.toFixed(2)}</span>
               </div>
             </div>
           </div>
@@ -393,338 +607,100 @@ async function cargarComprobantesPasajero() {
   }
 }
 
-async function cargarMisReservasPasajero() {
-  const contenedor = document.getElementById("panel-reservas");
+// =========================================================
+// PESTAÑA 4: COMPROBANTES (Tickets individuales imprimibles)
+// =========================================================
+async function cargarComprobantesPasajero() {
+  const contenedor = document.getElementById("panel-comprobantes");
   if (!contenedor) return;
   try {
-    contenedor.innerHTML = '<div class="alert alert-info">Cargando reservas pendientes...</div>';
+    contenedor.innerHTML = '<div class="alert alert-info">Cargando tus tickets...</div>';
+    if (!viajes.length) {
+      const respV = await fetch("/api/viajes");
+      if (respV.ok) viajes = await respV.json();
+    }
 
-    const [respVentas, respEncomiendas] = await Promise.all([
-      fetch("/api/ventas/mis-comprobantes"),
-      fetch("/api/encomiendas/mis-encomiendas")
-    ]);
-
+    const respVentas = await fetch("/api/ventas/mis-comprobantes");
     const ventas = respVentas.ok ? await respVentas.json() : [];
-    const encomiendas = respEncomiendas.ok ? await respEncomiendas.json() : [];
+    const pagadas = ventas
+      .filter(v => ["PAGADO", "COMPLETADO"].includes((v.estado || "").toUpperCase()))
+      .reverse();
 
-    const pendientesV = ventas.filter(v => {
-      const est = (v.estado || "").toUpperCase();
-      return est === "PENDIENTE" || est === "RESERVADO";
-    });
-
-    const pendientesE = encomiendas.filter(e => {
-      const est = (e.estado || "").toUpperCase();
-      return est === "REGISTRADO" || est === "PENDIENTE" || est === "RESERVADO";
-    });
-
-    if (!pendientesV.length && !pendientesE.length) {
-      contenedor.innerHTML = '<div class="alert alert-secondary">No tienes reservas ni pagos pendientes.</div>';
+    if (!pagadas.length) {
+      contenedor.innerHTML = '<div class="alert alert-secondary">Aún no tienes tickets emitidos. Cuando pagues una reserva aparecerán aquí.</div>';
       return;
     }
 
-    let html = '<div class="row g-4">';
-    pendientesV.forEach(v => {
+    ticketsCargados = {};
+    let html = '<div class="row g-3">';
+    pagadas.forEach(v => {
+      ticketsCargados[v.id] = v;
+      const viaje = datosViaje(v.idViaje);
       html += `
         <div class="col-md-6 col-lg-4">
-          <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-warning text-dark d-flex justify-content-between align-items-center">
-              <span class="fw-bold font-monospace">${esc(v.comprobante || "CB-GENERADO")}</span>
-              <span class="badge bg-dark text-white">${v.estado || "RESERVADO"}</span>
-            </div>
-            <div class="card-body d-flex flex-column justify-content-between">
-              <div>
-                <h5 class="card-title text-dark mb-3"><i class="bi bi-clock-history"></i> Reserva Pendiente</h5>
-                <p class="mb-2"><strong>Pasajero:</strong> ${esc(v.nombreCliente || "Cliente")}</p>
-                <p class="mb-2"><strong>Viaje:</strong> #${v.idViaje || v.id_viaje}</p>
-                <p class="mb-2"><strong>Asiento:</strong> #${v.numeroAsiento || v.id_asiento}</p>
+          <div class="card border-0 shadow-sm h-100 rounded-4">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="badge bg-danger-subtle text-danger font-monospace">${esc(v.comprobante || "CB-TICKET")}</span>
+                <span class="badge bg-success">BOLETO VÁLIDO</span>
               </div>
-              <div>
-                <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top mb-3">
-                  <span class="text-muted small">Total:</span>
-                  <span class="text-success fw-bold fs-4">S/ ${Number(v.total || v.precio || 0).toFixed(2)}</span>
-                </div>
-                <button class="btn btn-warning w-100 fw-bold text-dark shadow-sm" onclick="pagarReservaReal(${v.id})">
-                  <i class="bi bi-credit-card"></i> Pagar Ahora
-                </button>
-              </div>
+              <h6 class="fw-bold mb-1">${esc(viaje.ruta)}</h6>
+              <div class="small text-muted mb-2">${esc(viaje.salida)} hrs</div>
+              <div class="small mb-1"><strong>Pasajero:</strong> ${esc(v.nombreCliente || "Pasajero")}</div>
+              <div class="small mb-3"><strong>Asiento:</strong> #${v.numeroAsiento} · <strong>S/ ${Number(v.total || 0).toFixed(2)}</strong></div>
+              <button class="btn btn-outline-dark btn-sm w-100 fw-semibold" onclick="verTicketAbordaje(${v.id})">
+                <i class="bi bi-qr-code me-1"></i> Ver Ticket de Abordaje
+              </button>
             </div>
           </div>
         </div>`;
     });
-
-    pendientesE.forEach(e => {
-      let fechaPlazo = "N/A";
-      if (e.fechaRegistro) {
-        const fechaReg = new Date(e.fechaRegistro);
-        fechaReg.setHours(fechaReg.getHours() + 48);
-        fechaPlazo = fechaReg.toLocaleString();
-      }
-
-      html += `
-        <div class="col-md-6 col-lg-4">
-          <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-warning text-dark d-flex justify-content-between align-items-center">
-              <span class="fw-bold font-monospace">ENC-#${e.id}</span>
-              <span class="badge bg-dark text-white">PENDIENTE PAGO</span>
-            </div>
-            <div class="card-body d-flex flex-column justify-content-between">
-              <div>
-                <h5 class="card-title text-dark mb-3"><i class="bi bi-box-seam"></i> Encomienda Pendiente</h5>
-                <p class="mb-2"><strong>Ruta:</strong> ${esc(e.origen)} → ${esc(e.destino)}</p>
-                <p class="mb-2"><strong>Destinatario:</strong> ${esc(e.destinatario)}</p>
-                <p class="mb-2 text-danger small"><i class="bi bi-clock"></i> Plazo: <br><strong>${fechaPlazo}</strong></p>
-              </div>
-              <div>
-                <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top mb-3">
-                  <span class="text-muted small">Costo:</span>
-                  <span class="text-primary fw-bold fs-4">S/ ${Number(e.precio || 0).toFixed(2)}</span>
-                </div>
-                <button class="btn btn-warning w-100 fw-bold text-dark shadow-sm" onclick="pagarEncomiendaReal(${e.id})">
-                  <i class="bi bi-credit-card"></i> Pagar Encomienda
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>`;
-    });
-
     html += '</div>';
     contenedor.innerHTML = html;
   } catch (err) {
-    contenedor.innerHTML = `<div class="alert alert-danger">Error: ${err.message}</div>`;
+    contenedor.innerHTML = `<div class="alert alert-danger">Error: ${esc(err.message)}</div>`;
   }
 }
 
-async function pagarReservaReal(idVenta) {
-  const contenedor = document.getElementById("panel-reservas");
-  if (!contenedor) return;
+function verTicketAbordaje(idVenta) {
+  const v = ticketsCargados[idVenta];
+  if (!v) return;
+  const viaje = datosViaje(v.idViaje);
+  const qrData = encodeURIComponent(`YALEMZ|${v.comprobante}|VIAJE:${v.idViaje}|ASIENTO:${v.numeroAsiento}|${v.nombreCliente}`);
 
-  try {
-    contenedor.innerHTML = '<div class="alert alert-info">Cargando detalles para el pago...</div>';
-
-    const resp = await fetch("/api/ventas/mis-comprobantes");
-    const ventas = resp.ok ? await resp.json() : [];
-    const v = ventas.find(item => item.id === idVenta);
-
-    if (!v) {
-      alert("No se encontró la información de la venta.");
-      cargarMisReservasPasajero();
-      return;
-    }
-
-    const viaje = viajes.find(item => String(item.id) === String(v.idViaje || v.id_viaje));
-    const rutaTexto = viaje ? `${viaje.origen} → ${viaje.destino}` : `Viaje #${v.idViaje || v.id_viaje}`;
-    const fechaTexto = viaje ? `${viaje.fechaSalida || ""} · ${viaje.horaSalida || ""}` : "Fecha por confirmar";
-    const duracionTexto = viaje && viaje.duracionHoras ? `${viaje.duracionHoras} h` : "";
-
-    contenedor.innerHTML = `
-      <div class="row justify-content-center">
-        <div class="col-md-6">
-          <div class="card border-0 shadow-sm">
-            <div class="card-header bg-dark text-white d-flex align-items-center gap-2 py-3">
-              <i class="bi bi-receipt fs-5"></i>
-              <h5 class="mb-0 fs-6 fw-semibold">Resumen de reserva</h5>
-            </div>
-            
-            <div class="card-body p-4">
-              <p class="fw-bold mb-1 text-dark">${esc(rutaTexto)}</p>
-              <p class="text-muted small mb-2">${fechaTexto}</p>
-              <p class="text-secondary small mb-3">S/ ${Number(v.total || v.precio || 0).toFixed(2)} ${duracionTexto ? '· ' + duracionTexto : ''}</p>
-              
-              <hr class="text-muted opacity-25">
-              
-              <p class="mb-4"><strong>Asiento:</strong> #${v.numeroAsiento || v.id_asiento}</p>
-              <p class="mb-4 text-muted small"><strong>Comprobante:</strong> ${esc(v.comprobante || "N/D")}</p>
-
-              <button class="btn btn-primary w-100 py-2 fw-semibold shadow-sm" onclick="ejecutarPagoFinal(${v.id})">
-                <i class="bi bi-check2-circle"></i> Pagar ahora
-              </button>
-              
-              <button class="btn btn-outline-secondary w-100 py-2 mt-2 btn-sm" onclick="cargarMisReservasPasajero()">
-                ← Volver a mis reservas
-              </button>
-            </div>
-          </div>
-        </div>
+  document.getElementById("contenidoModalTicket").innerHTML = `
+    <div class="border rounded-4 p-3 bg-light">
+      <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
+        <strong class="text-danger fs-5">YALEMZ</strong>
+        <span class="font-monospace small fw-bold">${esc(v.comprobante)}</span>
       </div>
-    `;
-  } catch (e) {
-    contenedor.innerHTML = `<div class="alert alert-danger">Error al cargar el resumen de pago: ${e.message}</div>`;
-  }
-}
-
-async function ejecutarPagoFinal(idVenta) {
-  try {
-    const token = await csrf();
-    const resp = await fetch(`/api/ventas/${idVenta}/pagar`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        "X-XSRF-TOKEN": token
-      }
-    });
-
-    if (resp.ok) {
-      alert("¡Pago procesado con éxito!");
-      location.reload();
-    } else {
-      const errorData = await resp.json().catch(() => ({}));
-      alert("No se pudo procesar el pago: " + (errorData.error || "Error en el servidor"));
-    }
-  } catch (e) {
-    alert("Error de conexión al procesar el pago.");
-  }
-}
-
-async function pagarEncomiendaReal(idEncomienda) {
-  const contenedor = document.getElementById("panel-reservas");
-  if (!contenedor) return;
-
-  try {
-    contenedor.innerHTML = '<div class="alert alert-info">Cargando detalles de la encomienda...</div>';
-
-    const resp = await fetch("/api/encomiendas/mis-encomiendas");
-    const encomiendas = resp.ok ? await resp.json() : [];
-    const e = encomiendas.find(item => item.id === idEncomienda);
-
-    if (!e) {
-      alert("No se encontró la información de la encomienda.");
-      cargarMisReservasPasajero();
-      return;
-    }
-
-    let fechaPlazo = "N/A";
-    if (e.fechaRegistro) {
-      const fechaReg = new Date(e.fechaRegistro);
-      fechaReg.setHours(fechaReg.getHours() + 48);
-      fechaPlazo = fechaReg.toLocaleString();
-    }
-
-    contenedor.innerHTML = `
-      <div class="row justify-content-center">
-        <div class="col-md-6">
-          <div class="card border-0 shadow-sm">
-            <div class="card-header bg-dark text-white d-flex align-items-center gap-2 py-3">
-              <i class="bi bi-box-seam fs-5"></i>
-              <h5 class="mb-0 fs-6 fw-semibold">Resumen de encomienda</h5>
-            </div>
-            
-            <div class="card-body p-4">
-              <p class="fw-bold mb-1 text-dark">Ruta: ${esc(e.origen)} → ${esc(e.destino)}</p>
-              <p class="text-muted small mb-2">Destinatario: ${esc(e.destinatario)} (${esc(e.telefonoDestinatario || "-")})</p>
-              <p class="text-secondary small mb-3">Costo: S/ ${Number(e.precio || 0).toFixed(2)}</p>
-              
-              <hr class="text-muted opacity-25">
-              
-              <p class="mb-2"><strong>Descripción:</strong> ${esc(e.descripcion || "Sin descripción")}</p>
-              <p class="mb-4 text-danger small"><i class="bi bi-clock"></i> Plazo límite: <strong>${fechaPlazo}</strong></p>
-
-              <button class="btn btn-primary w-100 py-2 fw-semibold shadow-sm" onclick="ejecutarPagoEncomiendaFinal(${e.id})">
-                <i class="bi bi-check2-circle"></i> Pagar ahora
-              </button>
-              
-              <button class="btn btn-outline-secondary w-100 py-2 mt-2 btn-sm" onclick="cargarMisReservasPasajero()">
-                ← Volver a mis reservas
-              </button>
-            </div>
-          </div>
-        </div>
+      <div class="text-center mb-3">
+        <div class="fs-5 fw-bold">${esc(viaje.ruta)}</div>
+        <div class="text-muted small">${esc(viaje.salida)} hrs</div>
       </div>
-    `;
-  } catch (err) {
-    contenedor.innerHTML = `<div class="alert alert-danger">Error al cargar el resumen de la encomienda: ${err.message}</div>`;
-  }
+      <div class="row g-2 small bg-white p-3 rounded-3 border mb-3">
+        <div class="col-8"><strong>Pasajero:</strong><br>${esc(v.nombreCliente || "Pasajero")}</div>
+        <div class="col-4 text-end"><strong>Asiento:</strong><br><span class="fs-5 fw-bold text-danger">#${v.numeroAsiento}</span></div>
+        <div class="col-6 mt-2"><strong>Viaje:</strong> #${v.idViaje}</div>
+        <div class="col-6 mt-2 text-end"><strong>Importe:</strong> S/ ${Number(v.total || 0).toFixed(2)}</div>
+      </div>
+      <div class="text-center">
+        <img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${qrData}" alt="QR Abordaje" class="bg-white p-2 rounded border">
+        <div class="small text-muted mt-1">Presenta este código QR al abordar el bus</div>
+      </div>
+    </div>`;
+
+  bootstrap.Modal.getOrCreateInstance(document.getElementById("modalTicket")).show();
 }
 
-async function ejecutarPagoEncomiendaFinal(idEncomienda) {
-  try {
-    const token = await csrf();
-    const resp = await fetch(`/api/encomiendas/${idEncomienda}/pagar`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        "X-XSRF-TOKEN": token
-      }
-    });
-
-    if (resp.ok) {
-      alert("¡Pago de encomienda procesado con éxito!");
-      location.reload();
-    } else {
-      const errorData = await resp.json().catch(() => ({}));
-      alert("No se pudo procesar el pago: " + (errorData.error || "Error en el servidor"));
+// Carga inicial y activación de pestaña por URL (?tab=reservas)
+Promise.all([cargarUsuario(), cargarViajes()])
+  .then(() => {
+    const tabUrl = new URLSearchParams(location.search).get("tab");
+    if (tabUrl && ["disponibles", "reservas", "historial", "comprobantes"].includes(tabUrl)) {
+      activarTab(tabUrl);
+    } else if (location.hash === "#comprobantes") {
+      activarTab("comprobantes");
     }
-  } catch (e) {
-    alert("Error de conexión al procesar el pago.");
-  }
-}
-
-async function cargarHistorialPasajero() {
-  const contenedor = document.getElementById("panel-historial");
-  if (!contenedor) return;
-  try {
-    contenedor.innerHTML = '<div class="alert alert-info">Cargando historial completo...</div>';
-
-    const [respVentas, respEncomiendas] = await Promise.all([
-      fetch("/api/ventas/mis-comprobantes"),
-      fetch("/api/encomiendas/mis-encomiendas")
-    ]);
-
-    const ventas = respVentas.ok ? await respVentas.json() : [];
-    const encomiendas = respEncomiendas.ok ? await respEncomiendas.json() : [];
-
-    if (!ventas.length && !encomiendas.length) {
-      contenedor.innerHTML = '<div class="alert alert-secondary">No hay registros en tu historial.</div>';
-      return;
-    }
-
-    let html = '<div class="row g-4">';
-
-    ventas.forEach(v => {
-      const estado = (v.estado || "PAGADO").toUpperCase();
-      let badgeBg = "bg-secondary";
-      if (estado === "PAGADO") badgeBg = "bg-success";
-      if (estado === "PENDIENTE" || estado === "RESERVADO") badgeBg = "bg-warning text-dark";
-      if (estado === "ANULADO") badgeBg = "bg-danger";
-
-      html += `
-        <div class="col-md-6 col-lg-4">
-          <div class="card border-0 shadow-sm h-100">
-            <div class="card-header ${badgeBg} d-flex justify-content-between align-items-center">
-              <span class="fw-bold font-monospace">${esc(v.comprobante || "CB-REG")}</span>
-              <span class="badge bg-light text-dark">${estado}</span>
-            </div>
-            <div class="card-body">
-              <h5 class="card-title text-dark mb-3">Historial de Pasaje</h5>
-              <p class="mb-2"><strong>Viaje:</strong> #${v.idViaje || v.id_viaje} | <strong>Asiento:</strong> #${v.numeroAsiento || v.id_asiento}</p>
-              <p class="mb-0 text-success fw-bold">S/ ${Number(v.total || v.precio || 0).toFixed(2)}</p>
-            </div>
-          </div>
-        </div>`;
-    });
-
-    encomiendas.forEach(e => {
-      html += `
-        <div class="col-md-6 col-lg-4">
-          <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-info text-dark d-flex justify-content-between align-items-center">
-              <span class="fw-bold font-monospace">ENC-#${e.id}</span>
-              <span class="badge bg-light text-dark">${esc(e.estado)}</span>
-            </div>
-            <div class="card-body">
-              <h5 class="card-title text-dark mb-3">Historial de Encomienda</h5>
-              <p class="mb-2"><strong>Ruta:</strong> ${esc(e.origen)} → ${esc(e.destino)}</p>
-              <p class="mb-0 text-primary fw-bold">S/ ${Number(e.precio || 0).toFixed(2)}</p>
-            </div>
-          </div>
-        </div>`;
-    });
-
-    html += '</div>';
-    contenedor.innerHTML = html;
-  } catch (err) {
-    contenedor.innerHTML = `<div class="alert alert-danger">Error: ${err.message}</div>`;
-  }
-}
-
-if (location.hash === "#comprobantes") activarTab("comprobantes");
+  })
+  .catch(error => mostrarMensaje(error.message, "danger"));

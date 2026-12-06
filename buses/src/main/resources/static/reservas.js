@@ -7,7 +7,6 @@ const asientosSeleccionadosTexto = document.getElementById("asientosSeleccionado
 const totalPagar = document.getElementById("totalPagar");
 const cardPasajeros = document.getElementById("cardPasajeros");
 const listaPasajeros = document.getElementById("listaPasajeros");
-const tablaReservas = document.getElementById("tablaReservas");
 
 const MAX_ASIENTOS = 4;
 let viajeActual = null;
@@ -215,7 +214,7 @@ function actualizarResumenYFormularios() {
             <div class="col-md">
                 <label class="form-label small mb-1">Nombres y apellidos</label>
                 <input type="text" class="form-control form-control-sm input-nombre" data-asiento="${num}"
-                       placeholder="Nombre completo del pasajero" value="${info.nombre}" required>
+                minlength="5" maxlength="40" placeholder="Nombres y apellidos completos" value="${info.nombre}" required>
             </div>
         </div>`;
     }).join("");
@@ -244,8 +243,13 @@ async function reservarAsientos() {
             mostrarMensaje(`Ingresa un DNI válido de 8 dígitos para el asiento ${num}.`, true);
             return;
         }
-        if (!p.nombre || p.nombre.trim().length < 3) {
-            mostrarMensaje(`Ingresa el nombre y apellidos del pasajero del asiento ${num}.`, true);
+        const nombreLimpio = (p.nombre || "").trim().replace(/\s+/g, " ");
+        if (nombreLimpio.length < 5 || nombreLimpio.length > 40) {
+            mostrarMensaje(`El nombre completo del asiento ${num} debe tener entre 5 y 40 caracteres.`, true);
+            return;
+        }
+        if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(nombreLimpio) || !nombreLimpio.includes(" ")) {
+            mostrarMensaje(`Ingresa nombres y apellidos válidos (solo letras) para el asiento ${num}.`, true);
             return;
         }
     }
@@ -283,9 +287,10 @@ async function reservarAsientos() {
         asientosSeleccionados = [];
         datosPasajeros = {};
         actualizarResumenYFormularios();
-        await cargarDisponibilidad();
-        await cargarMisReservas();
-        mostrarMensaje(`Reserva confirmada para el/los asiento(s): ${confirmados.join(", ")}.`, false);
+        mostrarMensaje(`¡Asientos ${confirmados.join(", ")} bloqueados! Redirigiendo a Mis reservas para completar el pago...`, false);
+        setTimeout(() => {
+            window.location.assign("/pasajero.html?tab=reservas");
+        }, 1200);
     } catch (error) {
         mostrarMensaje(error.message || "No se pudo completar la reserva", true);
     } finally {
@@ -295,72 +300,7 @@ async function reservarAsientos() {
     }
 }
 
-async function cargarMisReservas() {
-    try {
-        const respuesta = await fetch("/api/reservas/mis-reservas");
-        if (!respuesta.ok) throw new Error("No se pudieron cargar tus reservas");
-        const reservas = await respuesta.json();
-        tablaReservas.innerHTML = "";
 
-        if (!reservas.length) {
-            tablaReservas.innerHTML = '<div class="col-12"><div class="alert alert-secondary">No tienes reservas confirmadas.</div></div>';
-            return;
-        }
-
-        reservas.forEach(reserva => {
-            const viaje = viajesCargados.find(v => String(v.id) === String(reserva.idViaje));
-            const card = document.createElement("div");
-            card.className = "col-md-6";
-            const claseEstado = /^CANCELAD/.test(reserva.estado) ? "danger"
-                : reserva.estado === "PAGADO" ? "success"
-                : reserva.estado === "COMPLETADO" ? "dark" : "primary";
-
-            card.innerHTML = `
-                <div class="card border-0 shadow-sm h-100">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                            <strong class="fs-6">${viaje ? `${viaje.origen} → ${viaje.destino}` : `Viaje #${reserva.idViaje}`}</strong>
-                            <span class="badge bg-${claseEstado}">${reserva.estado}</span>
-                        </div>
-                        ${viaje ? `<p class="mb-1 small"><i class="bi bi-calendar3 text-danger me-1"></i>${viaje.fechaSalida || "-"} · ${horaCorta(viaje.horaSalida)}</p>` : ""}
-                        <p class="mb-1 small"><i class="bi bi-person-badge text-danger me-1"></i>${reserva.nombrePasajero || "Pasajero registrado"}</p>
-                        <p class="mb-1 small"><strong>Asiento ${reserva.numeroAsiento}</strong></p>
-                        <p class="mt-2 mb-0 small text-muted">Pago vence: <strong>${reserva.fechaVencimiento ? reserva.fechaVencimiento.substring(0, 16).replace("T", " ") : "-"}</strong></p>
-                    </div>
-                </div>`;
-
-            if (!/^CANCELAD/.test(reserva.estado) && reserva.estado !== "COMPLETADO") {
-                const cancelar = document.createElement("button");
-                cancelar.className = "btn btn-outline-danger btn-sm mx-3 mb-3";
-                cancelar.textContent = "Cancelar";
-                cancelar.addEventListener("click", () => cancelarReserva(reserva.id));
-                card.querySelector(".card").appendChild(cancelar);
-            }
-            tablaReservas.appendChild(card);
-        });
-    } catch (error) {
-        mostrarMensaje(error.message || "No se pudieron cargar las reservas", true);
-    }
-}
-
-async function cancelarReserva(idReserva) {
-    if (!confirm("¿Confirmas que deseas cancelar esta reserva?")) return;
-    try {
-        const respuesta = await fetch(`/api/reservas/${idReserva}`, {
-            method: "DELETE",
-            headers: { "X-XSRF-TOKEN": await obtenerCsrf() }
-        });
-        if (!respuesta.ok) {
-            const json = await respuesta.json().catch(() => ({}));
-            throw new Error(json.error || "No se pudo cancelar la reserva");
-        }
-        await cargarDisponibilidad();
-        await cargarMisReservas();
-        mostrarMensaje("Reserva cancelada correctamente", false);
-    } catch (error) {
-        mostrarMensaje(error.message || "No se pudo cancelar la reserva", true);
-    }
-}
 
 document.getElementById("btnSalir").addEventListener("click", async () => {
     try {
@@ -377,4 +317,4 @@ document.getElementById("btnSalir").addEventListener("click", async () => {
 
 btnReservar.addEventListener("click", reservarAsientos);
 
-cargarUsuario().then(() => cargarViajeSeleccionado()).then(() => cargarMisReservas());
+cargarUsuario().then(() => cargarViajeSeleccionado());
