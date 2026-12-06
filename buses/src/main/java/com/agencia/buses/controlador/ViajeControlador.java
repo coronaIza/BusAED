@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.agencia.buses.modelo.Viaje;
 import com.agencia.buses.negocio.IViajeNegocio;
 import com.agencia.buses.negocio.IReservaNegocio;
+// Se Agrego el import
+import com.agencia.buses.dao.VentaRepositorio;
 
 // REEMPLAZA al ViajeControlador anterior (el que devolvía datos de ejemplo).
 // Mantiene GET /api/viajes, así que pasajero.js sigue funcionando, ahora con datos reales.
@@ -30,10 +32,12 @@ public class ViajeControlador {
 
     private final IViajeNegocio negocio;
     private final IReservaNegocio reservaNegocio;
+    private final VentaRepositorio ventaRepositorio;
 
-    public ViajeControlador(IViajeNegocio negocio, IReservaNegocio reservaNegocio) {
+    public ViajeControlador(IViajeNegocio negocio, IReservaNegocio reservaNegocio, VentaRepositorio ventaRepositorio) {
         this.negocio = negocio;
         this.reservaNegocio = reservaNegocio;
+        this.ventaRepositorio = ventaRepositorio;
     }
 
     // GET /api/viajes -> horarios disponibles (cliente y admin)
@@ -82,12 +86,31 @@ public class ViajeControlador {
     @GetMapping("/{id}/pasajeros")
     public ResponseEntity<?> pasajeros(@PathVariable Integer id) {
         try {
-            return ResponseEntity.ok(reservaNegocio.listarPorViaje(id));
+            var enMemoria = reservaNegocio.listarPorViaje(id);
+            var pagadosBd = ventaRepositorio.findByIdViajeAndEstadoNot(id, "ANULADO").stream()
+                    .filter(v -> "PAGADO".equalsIgnoreCase(v.getEstado())
+                            || "COMPLETADO".equalsIgnoreCase(v.getEstado()))
+                    .map(v -> {
+                        var estadoAbordaje = enMemoria.stream()
+                                .filter(r -> v.getNumeroAsiento().equals(r.getNumeroAsiento()))
+                                .map(r -> r.getEstadoAbordaje())
+                                .findFirst()
+                                .orElse("NO ABORDADO");
+                        return Map.<String, Object>of(
+                                "id", v.getIdReserva() != null ? v.getIdReserva() : v.getId(),
+                                "numeroAsiento", v.getNumeroAsiento(),
+                                "nombrePasajero", v.getNombreCliente() != null ? v.getNombreCliente() : "Pasajero",
+                                "comprobante", v.getComprobante() != null ? v.getComprobante() : "-",
+                                "estadoAbordaje", estadoAbordaje);
+                    })
+                    .sorted((a, b) -> Integer.compare((Integer) a.get("numeroAsiento"),
+                            (Integer) b.get("numeroAsiento")))
+                    .toList();
+            return ResponseEntity.ok(pagadosBd);
         } catch (Exception e) {
             return responderError(e);
         }
     }
-
     // GET /api/viajes/chofer/{idChofer} -> hoja de ruta de CUALQUIER chofer (solo ADMIN)
     @GetMapping("/chofer/{idChofer}")
     public ResponseEntity<?> listarPorChofer(@PathVariable Integer idChofer) {

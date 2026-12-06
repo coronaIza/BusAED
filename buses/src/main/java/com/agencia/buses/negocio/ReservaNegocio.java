@@ -185,28 +185,37 @@ public class ReservaNegocio implements IReservaNegocio {
             throw new IllegalArgumentException("El id de la reserva es obligatorio");
         }
         Reserva reserva = reservasPorId.get(idReserva);
-        if (reserva == null) {
-            throw new NoSuchElementException("No existe la reserva con id " + idReserva);
-        }
-        if (correoCliente != null && !correoCliente.equalsIgnoreCase(reserva.getCorreoCliente())) {
-            throw new IllegalArgumentException("No puedes cancelar una reserva que no te pertenece");
-        }
-        if (esCancelada(reserva.getEstado())) {
-            throw new IllegalArgumentException("La reserva ya está cancelada");
+        if (reserva != null) {
+            if (correoCliente != null && !correoCliente.equalsIgnoreCase(reserva.getCorreoCliente())) {
+                throw new IllegalArgumentException("No puedes cancelar una reserva que no te pertenece");
+            }
+            if (esCancelada(reserva.getEstado())) {
+                throw new IllegalArgumentException("La reserva ya está cancelada");
+            }
+            reserva.setEstado("CANCELADA");
+            Map<Integer, Reserva> ocupados = asientosPorViaje.get(reserva.getIdViaje());
+            if (ocupados != null) {
+                ocupados.remove(reserva.getNumeroAsiento());
+            }
         }
 
-        reserva.setEstado("CANCELADA");
-        ventaDe(reserva).ifPresent(venta -> {
-            venta.setEstado("ANULADO");
-            ventaRepositorio.save(venta);
-        });
-        Map<Integer, Reserva> ocupados = asientosPorViaje.get(reserva.getIdViaje());
-        if (ocupados != null) {
-            ocupados.remove(reserva.getNumeroAsiento());
+        // Siempre anulamos también la venta asociada en PostgreSQL para liberar el asiento definitivamente
+        ventaRepositorio.findAll().stream()
+                .filter(v -> idReserva.equals(v.getIdReserva()) || idReserva.equals(v.getId()))
+                .filter(v -> correoCliente == null || correoCliente.equalsIgnoreCase(v.getCorreoUsuario()))
+                .forEach(v -> {
+                    v.setEstado("ANULADO");
+                    ventaRepositorio.save(v);
+                });
+
+        if (reserva == null) {
+            Reserva fallback = new Reserva();
+            fallback.setId(idReserva);
+            fallback.setEstado("CANCELADA");
+            return fallback;
         }
         return reserva;
     }
-
     @Override
     public synchronized Reserva pagar(Integer idReserva, String correoCliente) {
         Reserva reserva = obtenerReservaPropia(idReserva, correoCliente);

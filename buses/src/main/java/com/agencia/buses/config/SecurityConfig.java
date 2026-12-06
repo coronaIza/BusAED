@@ -79,13 +79,14 @@ public class SecurityConfig {
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
                 .securityContext(security -> security.securityContextRepository(securityContextRepository))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers(HttpMethod.PATCH, "/api/ventas/*/pagar").hasAnyRole("TAQUILLERO", "ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/ventas/*/pagar").hasAnyRole("TAQUILLERO", "CLIENTE", "ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/encomiendas/*/pagar").hasAnyRole("TAQUILLERO", "ADMIN")
                         .requestMatchers("/", "/login.html", "/registro.html", "/login.js", "/registro.js", "/img/**", "/css/**","/api/auth/csrf", "/api/auth/login", "/api/auth/registro")
                         .permitAll()
                         .requestMatchers("/index.html", "/buses.js", "/rutas.html", "/rutas.js",
                                 "/viajes.html", "/viajes.js", "/personal.html", "/personal.js",
-                                "/reportes.html", "/reportes.js", "/paginacion.js").hasRole("ADMIN")
+                                "/reportes.html", "/reportes.js").hasRole("ADMIN")
+                        .requestMatchers("/paginacion.js").authenticated()
                         .requestMatchers("/pasajero.html", "/pasajero.js", "/reservas.html", "/reservas.js")
                         .hasAnyRole("CLIENTE", "ADMIN")
                         .requestMatchers("/chofer.html", "/chofer.js").hasRole("CHOFER")
@@ -94,6 +95,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/ventas/mis-comprobantes").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/encomiendas/mis-encomiendas").authenticated()
                         .requestMatchers("/api/reservas/**").hasAnyRole("CLIENTE", "ADMIN", "CHOFER", "TAQUILLERO")
+                        .requestMatchers(HttpMethod.GET, "/api/ventas/**", "/api/encomiendas/**").hasAnyRole("TAQUILLERO", "ADMIN", "CHOFER") /* <-- nuevo*/ 
+                        .requestMatchers(HttpMethod.PATCH, "/api/encomiendas/*/entregar").hasAnyRole("TAQUILLERO", "ADMIN", "CHOFER") /* <-- nuevo*/
                         .requestMatchers("/api/ventas/**", "/api/encomiendas/**").hasAnyRole("TAQUILLERO", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/incidencias/**").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/incidencias/**").authenticated()
