@@ -1,0 +1,101 @@
+/* =========================================================
+   Módulo de Reservas - Mapa Horizontal de Asientos (YALEMZ)
+   ========================================================= */
+
+.yl-bus-frame {
+    max-width: 100% !important;
+    width: 100% !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 16px !important;
+    padding: 18px 20px !important;
+    border-radius: 28px !important;
+    overflow-x: auto !important;
+    background: #ffffff !important;
+    border: 1.5px solid #e2e8f0 !important;
+}
+
+.yl-bus-frame .yl-cab {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    min-width: 72px !important;
+    align-self: stretch !important;
+    padding: 8px 12px 8px 0 !important;
+    margin: 0 !important;
+    border-bottom: none !important;
+    border-right: 2px dashed #e2e8f0 !important;
+    font-size: 0.72rem !important;
+    text-align: center !important;
+    color: #64748b !important;
+}
+
+/* Fila horizontal de columnas de asientos */
+.yl-bus-frame #grillaAsientos {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    gap: 10px !important;
+    padding: 4px 0 !important;
+}
+
+/* Cada columna tiene 2 asientos arriba, pasillo en medio (24px) y 2 abajo */
+.bus-columna {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 24px; /* Pasillo central del bus */
+}
+
+.bus-par {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+/* Botones de asientos */
+.yl-bus-frame #grillaAsientos .asiento {
+    width: 40px !important;
+    height: 36px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 8px !important;
+    border: 1px solid #b7c8d6 !important;
+    background: #eaf6ea !important;
+    color: #1d5a2d !important;
+    font-weight: 600 !important;
+    font-size: 0.82rem !important;
+    transition: transform 0.1s ease !important;
+}
+
+.yl-bus-frame #grillaAsientos .asiento:hover:not(:disabled) {
+    transform: scale(1.07);
+}
+
+.yl-bus-frame #grillaAsientos .asiento.ocupado {
+    background: #e2e8f0 !important;
+    color: #94a3b8 !important;
+    border-color: #cbd5e1 !important;
+    cursor: not-allowed !important;
+}
+
+.yl-bus-frame #grillaAsientos .asiento.seleccionado {
+    background: #dc3545 !important;
+    color: #ffffff !important;
+    border-color: #b02a37 !important;
+    box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.22) !important;
+}
+
+.yl-bus-frame #grillaAsientos .asiento.bloqueado {
+    background: #343a40 !important;
+    color: #ffffff !important;
+    cursor: not-allowed !important;
+}
+
+.pasillo,
+.puerta,
+.yl-seat-legend {
+    display: none !important;
+}

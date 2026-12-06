@@ -233,3 +233,46 @@ body>.navbar{background:#fff!important;border-bottom:1px solid var(--yl-line);bo
   border-right: 7px solid transparent;
   border-bottom: 8px solid #dc3545;
 }
+
+/* Pantalla de carga animada estilo CIVA (adaptada a YALEMZ) */
+.yl-loading-state {
+  background: #ffffff;
+  border: 1px solid #eceff3;
+  border-radius: 18px;
+  padding: 46px 24px;
+  text-align: center;
+}
+.yl-loading-scene {
+  position: relative;
+  width: 220px;
+  height: 110px;
+  margin: 0 auto 14px;
+  overflow: hidden;
+  border-radius: 56px 56px 18px 18px;
+  background: linear-gradient(180deg, #fdecee 0%, #f8d7da 68%, #e9ecef 68%, #dee2e6 100%);
+}
+.yl-loading-bus {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 118px;
+  animation: ylBusBounce 0.45s ease-in-out infinite alternate;
+}
+.yl-loading-road {
+  position: absolute;
+  bottom: 14px;
+  left: 0;
+  width: 200%;
+  height: 4px;
+  background: repeating-linear-gradient(90deg, #dc3545 0 18px, transparent 18px 36px);
+  animation: ylRoadMove 0.65s linear infinite;
+}
+@keyframes ylBusBounce {
+  from { transform: translate(-50%, 0); }
+  to   { transform: translate(-50%, -4px); }
+}
+@keyframes ylRoadMove {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-36px); }
+}

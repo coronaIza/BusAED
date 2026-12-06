@@ -67,18 +67,38 @@ function mostrarEstadoInicial() {
     </div>`;
 }
 
+function mostrarCargandoBusqueda() {
+  document.getElementById("barraFiltrosResultados").classList.add("d-none");
+  document.getElementById("tarjetasViajes").innerHTML = `
+    <div class="yl-loading-state shadow-sm">
+      <div class="yl-loading-scene">
+        <svg class="yl-loading-bus" viewBox="0 0 140 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="8" y="10" width="120" height="36" rx="10" fill="#1f2937"/>
+          <path d="M18 16H116C120 16 123 19 123 23V29H18V16Z" fill="#f8f9fa"/>
+          <rect x="8" y="31" width="120" height="7" fill="#dc3545"/>
+          <circle cx="34" cy="48" r="8" fill="#111827" stroke="#ffffff" stroke-width="3"/>
+          <circle cx="104" cy="48" r="8" fill="#111827" stroke="#ffffff" stroke-width="3"/>
+          <rect x="118" y="34" width="10" height="4" rx="2" fill="#ffc107"/>
+        </svg>
+        <div class="yl-loading-road"></div>
+      </div>
+      <p class="text-muted fw-semibold mb-0">Por favor espera, esto puede demorar un poco...</p>
+    </div>`;
+}
+
 async function disponibilidad(id) {
   const respuesta = await fetch(`/api/reservas/viaje/${id}/disponibilidad`);
   return respuesta.ok ? respuesta.json() : { cantidadDisponibles: 0 };
 }
 
 async function renderViajes() {
-  // [CAMBIO 5] Si el usuario aún no ha hecho clic en "Buscar", no renderizamos nada
   if (!busquedaRealizada) return;
 
   const contenedor = document.getElementById("tarjetasViajes");
   const barraFiltros = document.getElementById("barraFiltrosResultados");
   const resumen = document.getElementById("resumenBusqueda");
+  const btnBuscar = document.getElementById("btnBuscarViajes");
+  const textoBtnOriginal = btnBuscar.innerHTML;
 
   const origen = document.getElementById("buscarOrigen").value.trim().toLowerCase();
   const destino = document.getElementById("buscarDestino").value.trim().toLowerCase();
@@ -86,98 +106,105 @@ async function renderViajes() {
   const horario = document.getElementById("filtroHorario").value;
   const orden = document.getElementById("filtroPrecio").value;
 
-  // [CAMBIO 6] Filtramos estrictamente viajes PROGRAMADOS (se ocultan los FINALIZADO)
-  // que coincidan con el Origen, Destino y la Fecha exacta seleccionada.
-  let lista = viajes.filter(v =>
-    (v.estado || "").toUpperCase() === "PROGRAMADO" &&
-    (v.origen || "").toLowerCase().includes(origen) &&
-    (v.destino || "").toLowerCase().includes(destino) &&
-    v.fechaSalida === fecha
-  );
+  // Activar estado de carga
+  btnBuscar.disabled = true;
+  btnBuscar.innerHTML = `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>`;
+  mostrarCargandoBusqueda();
 
-  // Filtro opcional por franja horaria (mañana, tarde, noche)
-  lista = lista.filter(v => {
-    const hora = Number((v.horaSalida || "0:0").split(":")[0]);
-    return !horario ||
-      (horario === "mañana" && hora < 12) ||
-      (horario === "tarde" && hora >= 12 && hora < 18) ||
-      (horario === "noche" && hora >= 18);
-  });
+  try {
+    let lista = viajes.filter(v =>
+      (v.estado || "").toUpperCase() === "PROGRAMADO" &&
+      (v.origen || "").toLowerCase().includes(origen) &&
+      (v.destino || "").toLowerCase().includes(destino) &&
+      v.fechaSalida === fecha
+    );
 
-  // [CAMBIO 7] Ordenamiento ampliado: por hora de salida, menor/mayor precio o más rápido
-  if (orden === "hora") {
-    lista.sort((a, b) => (a.horaSalida || "").localeCompare(b.horaSalida || ""));
-  } else if (orden === "asc") {
-    lista.sort((a, b) => Number(a.precio || 0) - Number(b.precio || 0));
-  } else if (orden === "desc") {
-    lista.sort((a, b) => Number(b.precio || 0) - Number(a.precio || 0));
-  } else if (orden === "rapido") {
-    lista.sort((a, b) => Number(a.duracionHoras || 999) - Number(b.duracionHoras || 999));
-  }
-
-  // [CAMBIO 8] Mostramos la barra de resultados con el contador para la fecha buscada
-  barraFiltros.classList.remove("d-none");
-  resumen.textContent = `${lista.length} viaje(s) encontrado(s) para el ${fecha}`;
-  contenedor.innerHTML = "";
-
-  // [CAMBIO 9] Mensaje claro cuando no existen viajes programados para esa ruta y fecha
-  // [CAMBIO 9] Aviso estilo CIVA cuando no existen viajes para la fecha seleccionada
-  if (!lista.length) {
-    barraFiltros.classList.add("d-none"); // Oculta la barra de ordenamiento para dejar la vista limpia
-    contenedor.innerHTML = `
-      <div class="yl-empty-state shadow-sm">
-        <div class="yl-empty-icon">
-          <i class="bi bi-x-circle"></i>
-        </div>
-        <h5 class="fw-bold text-dark mb-2">¡Lo sentimos!</h5>
-        <p class="text-muted mb-2">
-          Este servicio no está disponible en la fecha que seleccionaste. Por favor intenta con otra fecha.
-        </p>
-        <button type="button" id="btnExplorarOtrasRutas" class="yl-empty-bubble">
-          ¡Intenta explorando otras rutas!
-        </button>
-      </div>`;
-
-    // Al hacer clic en el globo, limpiamos la fecha y enfocamos el buscador para intentar de nuevo
-    document.getElementById("btnExplorarOtrasRutas").addEventListener("click", () => {
-      document.getElementById("buscarFecha").value = "";
-      document.getElementById("buscarOrigen").focus();
-      document.getElementById("formBuscarViajes").scrollIntoView({ behavior: "smooth", block: "center" });
+    lista = lista.filter(v => {
+      const hora = Number((v.horaSalida || "0:0").split(":")[0]);
+      return !horario ||
+        (horario === "mañana" && hora < 12) ||
+        (horario === "tarde" && hora >= 12 && hora < 18) ||
+        (horario === "noche" && hora >= 18);
     });
-    return;
-  }
 
-  // [CAMBIO 10] Nuevo diseño de tarjetas horizontales estilo CIVA (una fila por viaje)
-  for (const viaje of lista) {
-    const disponibles = await disponibilidad(viaje.id);
-    const cupos = disponibles.cantidadDisponibles || 0;
-    const horaCorta = (viaje.horaSalida || "-").substring(0, 5);
+    if (orden === "hora") {
+      lista.sort((a, b) => (a.horaSalida || "").localeCompare(b.horaSalida || ""));
+    } else if (orden === "asc") {
+      lista.sort((a, b) => Number(a.precio || 0) - Number(b.precio || 0));
+    } else if (orden === "desc") {
+      lista.sort((a, b) => Number(b.precio || 0) - Number(a.precio || 0));
+    } else if (orden === "rapido") {
+      lista.sort((a, b) => Number(a.duracionHoras || 999) - Number(b.duracionHoras || 999));
+    }
 
-    const card = document.createElement("div");
-    card.className = "yl-trip-row shadow-sm";
-    card.innerHTML = `
-      <div>
-        <span class="badge bg-danger-subtle text-danger mb-2">YALEMZ · Servicio Directo</span>
-        <h5 class="mb-1 fw-bold">${esc(viaje.origen)} <i class="bi bi-arrow-right text-danger"></i> ${esc(viaje.destino)}</h5>
-        <small class="text-muted"><i class="bi bi-people"></i> ${cupos} asientos restantes</small>
-      </div>
-      <div>
-        <div class="text-muted small">Salida</div>
-        <div class="fs-5 fw-bold">${esc(horaCorta)} hrs</div>
-        <div class="small text-muted">${esc(viaje.fechaSalida)}</div>
-      </div>
-      <div>
-        <div class="text-muted small">Duración aprox.</div>
-        <div class="fw-semibold"><i class="bi bi-clock"></i> ${esc(viaje.duracionHoras || "-")} horas</div>
-      </div>
-      <div class="text-md-end">
-        <div class="text-muted small">Desde</div>
-        <div class="fs-4 fw-bold text-danger mb-2">S/ ${Number(viaje.precio || 0).toFixed(2)}</div>
-        <a class="btn btn-danger px-4 ${cupos === 0 ? "disabled" : ""}" href="/reservas.html?viaje=${viaje.id}">
-          ${cupos === 0 ? "Agotado" : "Reservar"}
-        </a>
-      </div>`;
-    contenedor.appendChild(card);
+    // Consultamos la disponibilidad en paralelo y aseguramos un mínimo de 350ms para que la animación no parpadee
+    const [cuposLista] = await Promise.all([
+      Promise.all(lista.map(v => disponibilidad(v.id))),
+      new Promise(r => setTimeout(r, 350))
+    ]);
+
+    contenedor.innerHTML = "";
+
+    if (!lista.length) {
+      barraFiltros.classList.add("d-none");
+      contenedor.innerHTML = `
+        <div class="yl-empty-state shadow-sm">
+          <div class="yl-empty-icon">
+            <i class="bi bi-x-circle"></i>
+          </div>
+          <h5 class="fw-bold text-dark mb-2">¡Lo sentimos!</h5>
+          <p class="text-muted mb-2">
+            Este servicio no está disponible en la fecha que seleccionaste. Por favor intenta con otra fecha.
+          </p>
+          <button type="button" id="btnExplorarOtrasRutas" class="yl-empty-bubble">
+            ¡Intenta explorando otras rutas!
+          </button>
+        </div>`;
+
+      document.getElementById("btnExplorarOtrasRutas").addEventListener("click", () => {
+        document.getElementById("buscarFecha").value = "";
+        document.getElementById("buscarOrigen").focus();
+        document.getElementById("formBuscarViajes").scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+      return;
+    }
+
+    barraFiltros.classList.remove("d-none");
+    resumen.textContent = `${lista.length} viaje(s) encontrado(s) para el ${fecha}`;
+
+    lista.forEach((viaje, idx) => {
+      const cupos = (cuposLista[idx] && cuposLista[idx].cantidadDisponibles) || 0;
+      const horaCorta = (viaje.horaSalida || "-").substring(0, 5);
+
+      const card = document.createElement("div");
+      card.className = "yl-trip-row shadow-sm";
+      card.innerHTML = `
+        <div>
+          <span class="badge bg-danger-subtle text-danger mb-2">YALEMZ · Servicio Directo</span>
+          <h5 class="mb-1 fw-bold">${esc(viaje.origen)} <i class="bi bi-arrow-right text-danger"></i> ${esc(viaje.destino)}</h5>
+          <small class="text-muted"><i class="bi bi-people"></i> ${cupos} asientos restantes</small>
+        </div>
+        <div>
+          <div class="text-muted small">Salida</div>
+          <div class="fs-5 fw-bold">${esc(horaCorta)} hrs</div>
+          <div class="small text-muted">${esc(viaje.fechaSalida)}</div>
+        </div>
+        <div>
+          <div class="text-muted small">Duración aprox.</div>
+          <div class="fw-semibold"><i class="bi bi-clock"></i> ${esc(viaje.duracionHoras || "-")} horas</div>
+        </div>
+        <div class="text-md-end">
+          <div class="text-muted small">Desde</div>
+          <div class="fs-4 fw-bold text-danger mb-2">S/ ${Number(viaje.precio || 0).toFixed(2)}</div>
+          <a class="btn btn-danger px-4 ${cupos === 0 ? "disabled" : ""}" href="/reservas.html?viaje=${viaje.id}">
+            ${cupos === 0 ? "Agotado" : "Reservar"}
+          </a>
+        </div>`;
+      contenedor.appendChild(card);
+    });
+  } finally {
+    btnBuscar.disabled = false;
+    btnBuscar.innerHTML = textoBtnOriginal;
   }
 }
 
@@ -212,6 +239,14 @@ document.getElementById("btnSalir").addEventListener("click", async () => {
     location.assign("/login.html");
   } catch (error) { mostrarMensaje(error.message, "danger"); }
 });
+
+// Bloquear fechas anteriores al día de hoy en el calendario de búsqueda
+const hoy = new Date();
+const fechaMinima = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
+const inputFecha = document.getElementById("buscarFecha");
+if (inputFecha) {
+  inputFecha.min = fechaMinima;
+}
 
 Promise.all([cargarUsuario(), cargarViajes()]).catch(error => mostrarMensaje(error.message, "danger"));
 
