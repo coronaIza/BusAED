@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Chofer | YALEMZ</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <link rel="stylesheet" href="/css/yalemz-visual.css">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/chofer.html"><img class="yl-logo" src="/img/imagen_2.png" alt="YALEMZ · Empresa de Transporte"></a>
+            <div class="ms-auto d-flex align-items-center">
+                <span id="saludo" class="text-white me-3 fw-bold"></span>
+                <button class="btn btn-outline-light btn-sm" id="btnSalir">
+                    <i class="bi bi-box-arrow-right"></i> Cerrar Sesión
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container my-4">
+        <div class="row mb-3">
+            <div class="col">
+                <p class="yl-label">PORTAL DEL CONDUCTOR</p>
+                <h1>Tu ruta, bajo control</h1>
+                <p class="text-muted mb-0">Gestiona tus turnos asignados, valida el abordaje de pasajeros y reporta novedades en ruta.</p>
+            </div>
+        </div>
+
+        <!-- Banner de Turno Activo / Próximo Viaje -->
+        <div id="bannerTurnoActivo" class="mb-4"></div>
+
+        <div id="mensajeChofer" class="alert" style="display: none;" role="status"></div>
+
+        <!-- 5 Tarjetas de Acción -->
+        <div class="row g-3">
+            <div class="col-6 col-md-4 col-lg">
+                <div class="card h-100 border-0 shadow-sm text-center p-3 hover-effect">
+                    <i class="bi bi-map text-danger fs-2 mb-2"></i>
+                    <h6 class="card-title fw-bold">Hoja de Ruta</h6>
+                    <p class="small text-muted mb-3">Agenda e historial completo</p>
+                    <button type="button" id="btnConsultarRuta" class="btn btn-danger btn-sm mt-auto w-100">Ver Detalles</button>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-4 col-lg">
+                <div class="card h-100 border-0 shadow-sm text-center p-3 hover-effect">
+                    <i class="bi bi-clock-history text-info fs-2 mb-2"></i>
+                    <h6 class="card-title fw-bold">Registro de Viaje</h6>
+                    <p class="small text-muted mb-3">Iniciar o finalizar turno</p>
+                    <button type="button" id="btnRegistroViaje" class="btn btn-info text-white btn-sm mt-auto w-100">Marcar Inicio/Fin</button>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-4 col-lg">
+                <div class="card h-100 border-0 shadow-sm text-center p-3 hover-effect">
+                    <i class="bi bi-person-check text-success fs-2 mb-2"></i>
+                    <h6 class="card-title fw-bold">Validar Pasajeros</h6>
+                    <p class="small text-muted mb-3">Manifiesto de embarque</p>
+                    <button type="button" id="btnValidarPasajeros" class="btn btn-success btn-sm mt-auto w-100">Iniciar Revisión</button>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-4 col-lg">
+                <div class="card h-100 border-0 shadow-sm text-center p-3 hover-effect">
+                    <i class="bi bi-box-seam text-warning fs-2 mb-2"></i>
+                    <h6 class="card-title fw-bold">Encomiendas</h6>
+                    <p class="small text-muted mb-3">Carga asignada al viaje</p>
+                    <button type="button" id="btnEncomiendas" class="btn btn-warning text-dark fw-semibold btn-sm mt-auto w-100">Ver Paquetes</button>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-4 col-lg">
+                <div class="card h-100 border-0 shadow-sm text-center p-3 hover-effect">
+                    <i class="bi bi-exclamation-triangle text-danger fs-2 mb-2"></i>
+                    <h6 class="card-title fw-bold">Reportar Incidencia</h6>
+                    <p class="small text-muted mb-3">Averías o auxilio en ruta</p>
+                    <button type="button" id="btnIncidencia" class="btn btn-outline-danger btn-sm mt-auto w-100">Crear Reporte</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- PANEL 1: VALIDAR PASAJEROS -->
+        <div class="mt-4" id="panelPasajeros" style="display: none;">
+            <div class="col-lg-8 mx-auto">
+                <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+                    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3">
+                        <span class="fw-bold"><i class="bi bi-person-check text-success me-2"></i>Manifiesto de Pasajeros (Boletos Pagados)</span>
+                        <button type="button" class="btn btn-sm btn-outline-light btn-cerrar-panel"><i class="bi bi-x-lg"></i> Ocultar</button>
+                    </div>
+                    <div class="card-body p-4" id="listaPasajeros"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PANEL 2: ENCOMIENDAS EN RUTA -->
+        <div class="mt-4" id="panelEncomiendas" style="display: none;">
+            <div class="col-lg-10 mx-auto">
+                <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+                    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3">
+                        <span class="fw-bold"><i class="bi bi-box-seam text-warning me-2"></i>Encomiendas Asignadas a mi Ruta</span>
+                        <button type="button" class="btn btn-sm btn-outline-light btn-cerrar-panel"><i class="bi bi-x-lg"></i> Ocultar</button>
+                    </div>
+                    <div class="card-body p-4" id="listaEncomiendasChofer"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PANEL 3: REPORTAR INCIDENCIA -->
+        <div class="mt-4" id="panelIncidencias" style="display: none;">
+            <div class="col-lg-7 mx-auto">
+                <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+                    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3">
+                        <span class="fw-bold"><i class="bi bi-exclamation-triangle text-danger me-2"></i>Reportar Incidencia o Avería en Ruta</span>
+                        <button type="button" class="btn btn-sm btn-outline-light btn-cerrar-panel"><i class="bi bi-x-lg"></i> Ocultar</button>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="incidenciaViaje">Turno afectado</label>
+                            <select id="incidenciaViaje" class="form-select"></select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="tipoIncidencia">Tipo de novedad</label>
+                            <select id="tipoIncidencia" class="form-select">
+                                <option value="Avería mecánica">Avería mecánica</option>
+                                <option value="Incidencia de tráfico / bloqueo">Incidencia de tráfico / bloqueo</option>
+                                <option value="Accidente / Emergencia">Accidente / Emergencia</option>
+                                <option value="Otro">Otro</option>
+                            </select>
+                        </div>
+                        <div class="form-check form-switch mb-3 p-3 bg-light rounded-3 border">
+                            <input class="form-check-input ms-0 me-2" type="checkbox" id="checkRequiereAuxilio">
+                            <label class="form-check-label fw-semibold text-danger" for="checkRequiereAuxilio">
+                                Solicitar bus de auxilio / transbordo inmediato para los pasajeros
+                            </label>
+                            <div class="small text-muted">Notifica al administrador para reasignar una unidad de respaldo y trasladar a los pasajeros a su destino.</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="descripcionIncidencia">Ubicación y descripción detallada</label>
+                            <textarea id="descripcionIncidencia" class="form-control" rows="3" placeholder="Ej. Km 185 Panamericana Sur, falla en alternador."></textarea>
+                        </div>
+                        <div id="avisoIncidencia" class="alert" style="display: none;" role="alert"></div>
+                        <button type="button" id="guardarIncidencia" class="btn btn-danger w-100 py-2 fw-bold">
+                            <i class="bi bi-send me-1"></i> Enviar Reporte a Central
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PANEL 4: HOJA DE RUTA Y REGISTRO DE VIAJE -->
+        <div class="mt-4 mb-5" id="seccionHojaRuta" style="display: none;">
+            <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+                <div class="card-header bg-dark text-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+                    <h5 class="mb-0 fs-6 fw-bold" id="tituloSeccion"><i class="bi bi-list-task"></i> Mi Hoja de Ruta</h5>
+                    <button type="button" class="btn btn-sm btn-outline-light btn-cerrar-panel"><i class="bi bi-x-lg"></i> Ocultar</button>
+                </div>
+                <div class="card-body p-4">
+                    <!-- Solo selector limpio de estado (sin barra de búsqueda) -->
+                    <div id="contenedorFiltroEstado" class="mb-3" style="max-width: 260px;">
+                        <select id="filtroEstadoChofer" class="form-select form-select-sm">
+                            <option value="">Estado: Todos</option>
+                            <option value="EN CURSO">En curso</option>
+                            <option value="PROGRAMADO">Programados</option>
+                            <option value="FINALIZADO">Finalizados</option>
+                            <option value="CANCELADO">Cancelados</option>
+                        </select>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle text-center">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Ruta (Origen → Destino)</th>
+                                    <th>Fecha y Hora</th>
+                                    <th>Placa del Bus</th>
+                                    <th>Estado Actual</th>
+                                    <th id="columnaAccion">Acción (Registro)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaViajes"></tbody>
+                        </table>
+                    </div>
+                    <!-- Paginación propia sincronizada con los filtros -->
+                    <div id="paginacionChofer" class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/chofer.js"></script>
+    <style>
+        .hover-effect { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+        .hover-effect:hover { transform: translateY(-4px); box-shadow: 0 .5rem 1rem rgba(0,0,0,.12)!important; }
+    </style>
+    <footer class="yl-footer">YALEMZ · Empresa de Transporte</footer>
+</body>
+</html>

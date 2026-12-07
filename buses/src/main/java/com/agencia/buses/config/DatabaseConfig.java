@@ -1,10 +1,8 @@
 package com.agencia.buses.config;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
-
-import org.springframework.beans.factory.annotation.Value;
+import javax.sql.DataSource;
 import org.springframework.stereotype.Component;
 
 // Esta clase solo se encarga de abrir conexiones JDBC a PostgreSQL.
@@ -13,17 +11,14 @@ import org.springframework.stereotype.Component;
 @Component
 public class DatabaseConfig {
 
-    @Value("${spring.datasource.url}")
-    private String url;
+    private final DataSource dataSource;
 
-    @Value("${spring.datasource.username}")
-    private String usuario;
+    public DatabaseConfig(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
 
-    @Value("${spring.datasource.password}")
-    private String password;
-
-    // Devuelve una conexion nueva. Quien la use debe cerrarla (try-with-resources en el DAO).
+    // Reutiliza conexiones del pool HikariCP en lugar de abrir una conexión SSL nueva cada vez
     public Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(url, usuario, password);
+        return dataSource.getConnection();
     }
 }
