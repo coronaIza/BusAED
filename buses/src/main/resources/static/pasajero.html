@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Viajes disponibles | YALEMZ</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/yalemz-visual.css" />
+  </head>
+  <body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
+      <div class="container">
+        <a class="navbar-brand fw-bold" href="/pasajero.html"
+          ><img
+            class="yl-logo"
+            src="/img/imagen_2.png"
+            alt="YALEMZ · Empresa de Transporte"
+        /></a>
+        <button
+          class="navbar-toggler"
+          type="button"
+          data-bs-toggle="collapse"
+          data-bs-target="#menuCliente"
+        >
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="menuCliente">
+          <div class="ms-auto d-flex align-items-center gap-2">
+            <span id="saludo" class="text-white fw-bold"></span>
+            <button class="btn btn-outline-light btn-sm" id="btnSalir">
+              <i class="bi bi-box-arrow-right"></i> Cerrar sesión
+            </button>
+          </div>
+        </div>
+      </div>
+    </nav>
+    <main class="container my-4">
+      <ul class="nav nav-tabs mb-4" role="tablist">
+        <li class="nav-item">
+          <button class="nav-link active" data-tab="disponibles">
+            <i class="bi bi-calendar-event"></i> Viajes disponibles
+          </button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" data-tab="reservas">Mis reservas</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" data-tab="historial">Historial</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" data-tab="comprobantes">Comprobantes</button>
+        </li>
+      </ul>
+      <div
+        id="mensaje"
+        class="alert d-none"
+        role="status"
+        aria-live="polite"
+      ></div>
+      <section id="panel-disponibles">
+        <div class="yl-hero">
+          <div>
+            <p class="yl-label">TU VIAJE EMPIEZA AQUÍ</p>
+            <h1>Un nuevo destino.<br />Una nueva historia.</h1>
+            <p>
+              Consulta las rutas disponibles y encuentra el viaje que estás
+              buscando.
+            </p>
+            <a class="btn btn-primary" href="#buscarOrigen"
+              >Explorar viajes →</a
+            >
+          </div>
+        </div>
+
+        <!-- Buscador -->
+    <form id="formBuscarViajes" class="yl-search-pill shadow-sm mb-4">
+      <div class="yl-search-field">
+        <label for="buscarOrigen"><i class="bi bi-record-circle text-danger"></i> Origen</label>
+        <input id="buscarOrigen" list="listaOrigenes" placeholder="Ingresa una ciudad" required>
+        <datalist id="listaOrigenes"></datalist>
+      </div>
+
+      <div class="yl-search-field">
+        <label for="buscarDestino"><i class="bi bi-geo-alt text-danger"></i> Destino</label>
+        <input id="buscarDestino" list="listaDestinos" placeholder="Ingresa el destino" required>
+        <datalist id="listaDestinos"></datalist>
+      </div>
+
+      <div class="yl-search-field">
+        <label for="buscarFecha"><i class="bi bi-calendar3 text-danger"></i> Salida</label>
+        <input id="buscarFecha" type="date" style="cursor: pointer;" onclick="this.showPicker?.()" required>
+      </div>
+
+      <button type="submit" id="btnBuscarViajes" class="btn btn-danger yl-search-btn">
+        <i class="bi bi-search"></i> Buscar
+      </button>
+    </form>
+
+    <!-- Barra de filtros secundarios (oculta hasta que el usuario busque) -->
+    <div id="barraFiltrosResultados" class="d-none d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3 p-3 bg-white rounded-3 shadow-sm">
+      <div id="resumenBusqueda" class="fw-semibold text-dark"></div>
+      <div class="d-flex flex-wrap gap-2">
+        <select id="filtroHorario" class="form-select form-select-sm" style="width: auto;">
+          <option value="">Horario: Todos</option>
+          <option value="mañana">Mañana (00:00 - 11:59)</option>
+          <option value="tarde">Tarde (12:00 - 17:59)</option>
+          <option value="noche">Noche (18:00 - 23:59)</option>
+        </select>
+        <select id="filtroPrecio" class="form-select form-select-sm" style="width: auto;">
+          <option value="hora">Ordenar: Hora de salida</option>
+          <option value="asc">Mejor precio</option>
+          <option value="desc">Mayor precio</option>
+          <option value="rapido">Más rápido</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Contenedor de resultados en filas horizontales -->
+    <div id="tarjetasViajes" class="d-flex flex-column gap-3 mb-4"></div>
+
+        <section class="yl-destinations" aria-label="Paisajes del sur del Perú">
+          <figure class="yl-place">
+            <div>
+              <img
+                src="/img/imagen_3.jpg"
+                alt="Ica · Huacachina"
+                loading="lazy"
+              />
+              <h3>Ica · Huacachina</h3>
+            </div>
+            <figcaption>
+              <a
+                href="https://commons.wikimedia.org/wiki/File:Oasis_Huacachina_-_Peru.jpg"
+                >Gatol fotografia</a
+              >
+              ·
+              <a href="https://creativecommons.org/licenses/by-sa/2.0/"
+                >CC BY-SA 2.0</a
+              >
+              · Encuadre adaptado
+            </figcaption>
+          </figure>
+          <figure class="yl-place">
+            <div>
+              <img src="/img/imagen_4.jpg" alt="Arequipa" loading="lazy" />
+              <h3>Arequipa</h3>
+            </div>
+            <figcaption>
+              <a
+                href="https://commons.wikimedia.org/wiki/File:Arequipa%2C_Plaza_de_Armas_and_Volcan_El_Misti_-_panoramio.jpg"
+                >Frans-Banja Mulder</a
+              >
+              ·
+              <a href="https://creativecommons.org/licenses/by/3.0/"
+                >CC BY 3.0</a
+              >
+              · Encuadre adaptado
+            </figcaption>
+          </figure>
+          <figure class="yl-place">
+            <div>
+              <img src="/img/imagen_5.jpg" alt="Tacna" loading="lazy" />
+              <h3>Tacna</h3>
+            </div>
+            <figcaption>
+              <a
+                href="https://commons.wikimedia.org/wiki/File:Arco_Parab%C3%B3lico_Tacna.jpg"
+                >Gruppodeza</a
+              >
+              ·
+              <a href="https://creativecommons.org/licenses/by/3.0/"
+                >CC BY 3.0</a
+              >
+              · Encuadre adaptado
+            </figcaption>
+          </figure>
+        </section>
+      </section>
+      <section id="panel-reservas" class="d-none"></section>
+      <section id="panel-historial" class="d-none"></section>
+      <section id="panel-comprobantes" class="d-none"></section>
+    </main>
+
+    <!-- Modal Pasarela de Pago -->
+    <div class="modal fade" id="modalPasarelaPago" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+          <div class="modal-header bg-dark text-white">
+            <h5 class="modal-title fs-6 fw-bold"><i class="bi bi-shield-lock text-warning me-2"></i>Pasarela de Pago Segura</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+          </div>
+          <div class="modal-body p-4">
+            <div id="resumenModalPago" class="bg-light rounded-3 p-3 mb-3 border"></div>
+
+            <!-- 3 Métodos de pago -->
+            <ul class="nav nav-pills nav-fill gap-2 mb-3" id="tabsMetodoPago" role="tablist">
+              <li class="nav-item" role="presentation">
+                <button class="nav-link active fw-semibold" data-bs-toggle="pill" data-bs-target="#pago-yape" type="button">
+                  <i class="bi bi-phone me-1"></i> Yape
+                </button>
+              </li>
+              <li class="nav-item" role="presentation">
+                <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#pago-tarjeta" type="button">
+                  <i class="bi bi-credit-card me-1"></i> Tarjeta
+                </button>
+              </li>
+              <li class="nav-item" role="presentation">
+                <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#pago-efectivo" type="button">
+                  <i class="bi bi-upc-scan me-1"></i> PagoEfectivo
+                </button>
+              </li>
+            </ul>
+
+            <div class="tab-content">
+              <!-- Opción 1: Yape -->
+              <div class="tab-pane fade show active" id="pago-yape">
+                <div class="alert alert-light border small mb-3">
+                  Ingresa tu número de celular afiliado a <strong>Yape</strong> y el <strong>código de aprobación</strong> de 6 dígitos que genera tu app.
+                </div>
+                <div class="mb-3">
+                  <label class="form-label small fw-bold">Número de celular Yape</label>
+                  <input type="text" id="yapeCelular" class="form-control" maxlength="9" placeholder="9XXXXXXXX">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label small fw-bold">Código de aprobación (6 dígitos)</label>
+                  <input type="text" id="yapeCodigo" class="form-control text-center fw-bold fs-5" maxlength="6" placeholder="000000" style="letter-spacing: 6px;">
+                </div>
+                <button type="button" class="btn btn-danger w-100 py-2 fw-bold btn-confirmar-pago" data-metodo="YAPE">
+                  <i class="bi bi-check2-circle me-1"></i> Confirmar pago con Yape
+                </button>
+              </div>
+
+              <!-- Opción 2: Tarjeta -->
+              <div class="tab-pane fade" id="pago-tarjeta">
+                <div class="mb-2">
+                  <label class="form-label small fw-bold">Número de tarjeta</label>
+                  <input type="text" id="tarjetaNumero" class="form-control" maxlength="19" placeholder="4557 •••• •••• ••••">
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small fw-bold">Nombre del titular</label>
+                  <input type="text" id="tarjetaTitular" class="form-control" placeholder="Como figura en la tarjeta">
+                </div>
+                <div class="row g-2 mb-3">
+                  <div class="col-6">
+                    <label class="form-label small fw-bold">Vencimiento</label>
+                    <input type="text" id="tarjetaExp" class="form-control" maxlength="5" placeholder="MM/AA">
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label small fw-bold">CVV</label>
+                    <input type="password" id="tarjetaCvv" class="form-control" maxlength="3" placeholder="123">
+                  </div>
+                </div>
+                <button type="button" class="btn btn-danger w-100 py-2 fw-bold btn-confirmar-pago" data-metodo="TARJETA">
+                  <i class="bi bi-credit-card me-1"></i> Pagar con Tarjeta
+                </button>
+              </div>
+
+              <!-- Opción 3: PagoEfectivo -->
+              <div class="tab-pane fade" id="pago-efectivo">
+                <div class="text-center border rounded-3 p-3 mb-3 bg-light">
+                  <span class="badge bg-warning text-dark mb-2">Código CIP generado</span>
+                  <div id="codigoCipTexto" class="fs-4 fw-bold font-monospace text-dark mb-2">CIP-00000000</div>
+                  <img id="qrPagoEfectivo" src="" alt="QR PagoEfectivo" class="img-fluid rounded border bg-white p-2 mb-2" style="width: 145px; height: 145px;">
+                  <div class="small text-muted">Escanea el QR o paga con tu código CIP en banca móvil o agentes autorizados.</div>
+                </div>
+                <button type="button" class="btn btn-danger w-100 py-2 fw-bold btn-confirmar-pago" data-metodo="PAGOEFECTIVO">
+                  <i class="bi bi-check2-circle me-1"></i> Ya realicé el pago
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Ticket / Comprobante de Abordaje -->
+    <div class="modal fade" id="modalTicket" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+          <div class="modal-header bg-dark text-white">
+            <h5 class="modal-title fs-6 fw-bold"><i class="bi bi-qr-code me-2"></i>Ticket Electrónico de Abordaje</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body p-4" id="contenidoModalTicket"></div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="window.print()"><i class="bi bi-printer me-1"></i> Imprimir Ticket</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/password-modal.js"></script>
+    <script src="/pasajero.js"></script>
+    <footer class="yl-footer">YALEMZ · Empresa de Transporte</footer>
+  </body>
+</html>

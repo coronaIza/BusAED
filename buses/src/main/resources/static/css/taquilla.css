@@ -1,0 +1,119 @@
+.yl-bus-frame.yl-bus-horizontal {
+  width: 100%;
+  max-width: 100%;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 16px !important;
+  padding: 18px 20px !important;
+  background: #fff !important;
+  border: 1.5px solid #e2e8f0 !important;
+  border-radius: 28px !important;
+  overflow-x: auto;
+}
+
+.yl-bus-frame.yl-bus-horizontal .yl-cab {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  min-width: 72px !important;
+  align-self: stretch !important;
+  padding: 8px 12px 8px 0 !important;
+  margin: 0 !important;
+  border-bottom: none !important;
+  border-right: 2px dashed #e2e8f0 !important;
+  font-size: 0.72rem !important;
+  text-align: center !important;
+  color: #64748b !important;
+}
+
+#mapaAsientos,
+#mapaAsientosModificar {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  gap: 10px !important;
+  justify-content: flex-start !important;
+  width: max-content;
+  min-width: max-content;
+  margin: 0;
+  padding: 4px 0 !important;
+}
+
+.taquilla-frame {
+  display: block;
+  width: 100%;
+  min-height: 520px;
+  border: 0;
+}
+
+.taquilla-frame[hidden] {
+  display: none;
+}
+
+.bus-columna {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.bus-par {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.yl-bus-frame #mapaAsientos .asiento,
+.yl-bus-frame #mapaAsientosModificar .asiento {
+  width: 40px !important;
+  height: 36px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 1px solid #b7c8d6 !important;
+  border-radius: 8px !important;
+  background: #eaf6ea !important;
+  color: #1d5a2d !important;
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+}
+
+.yl-bus-frame #mapaAsientos .asiento.ocupado,
+.yl-bus-frame #mapaAsientosModificar .asiento.ocupado {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #64748b !important;
+  cursor: not-allowed !important;
+}
+
+.yl-bus-frame #mapaAsientos .asiento.seleccionado,
+.yl-bus-frame #mapaAsientosModificar .asiento.seleccionado {
+  background: #dc3545 !important;
+  border-color: #b02a37 !important;
+  color: #fff !important;
+  box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.22) !important;
+}
+
+.dato-pasajero-row {
+  display: grid;
+  grid-template-columns: 110px minmax(100px, 150px) minmax(220px, 1fr);
+  gap: 14px;
+  align-items: end;
+}
+
+.dato-pasajero-row .badge {
+  white-space: normal;
+}
+
+@media (max-width: 700px) {
+  .dato-pasajero-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .yl-bus-frame.yl-bus-horizontal {
+    align-items: stretch !important;
+    padding: 14px !important;
+  }
+}

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Taquilla | YALEMZ</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+<link rel="stylesheet" href="/css/yalemz-visual.css">
+<link rel="stylesheet" href="/css/taquilla.css"></head>
+<body class="bg-light">
+<nav class="navbar navbar-dark bg-primary shadow-sm">
+  <div class="container"><a class="navbar-brand fw-bold" href="/taquilla.html"><img class="yl-logo" src="/img/imagen_2.png" alt="YALEMZ · Empresa de Transporte"></a><div class="ms-auto d-flex align-items-center gap-2"><span id="saludoTaquillero" class="text-primary small fw-semibold"></span><button id="btnSalir" class="btn btn-outline-primary btn-sm">Cerrar sesión</button></div></div>
+</nav>
+<main class="container my-4"><header class="yl-heading"><p class="yl-label">ATENCIÓN PRESENCIAL</p><h1>Panel de taquilla</h1><p class="yl-caption">Gestiona ventas presenciales, pasajes y encomiendas.</p></header>
+  <nav class="yl-actions" aria-label="Opciones de taquilla" role="tablist">
+    <button class="active" type="button" role="tab" aria-selected="true" aria-controls="vistaVenta" data-taquilla-view="venta"><i class="bi bi-ticket-perforated"></i>Venta presencial →</button>
+    <button type="button" role="tab" aria-selected="false" aria-controls="vistaPasajes" data-taquilla-view="pasajes"><i class="bi bi-search"></i>Gestión de pasajes →</button>
+    <button type="button" role="tab" aria-selected="false" aria-controls="vistaEncomiendas" data-taquilla-view="encomiendas"><i class="bi bi-box-seam"></i>Gestión de encomiendas →</button>
+  </nav>
+  <div id="mensaje" class="alert d-none" role="status" aria-live="polite"></div>
+  <section id="vistaVenta" class="taquilla-vista" role="tabpanel">
+  <div class="row g-4">
+    <section class="col-lg-8">
+      <div class="card border-0 shadow-sm mb-4" id="yl-venta">
+        <div class="card-header bg-dark text-white fw-bold">Venta presencial</div>
+        <div class="card-body row g-3">
+          <div class="col-12 col-sm-6 col-lg-3"><label class="form-label" for="origenViaje">Lugar de origen</label><select id="origenViaje" class="form-select" required><option value="">Seleccione origen</option></select></div>
+          <div class="col-12 col-sm-6 col-lg-3"><label class="form-label" for="destinoViaje">Lugar de destino</label><select id="destinoViaje" class="form-select" required><option value="">Seleccione destino</option></select></div>
+          <div class="col-12 col-sm-6 col-lg-3"><label class="form-label" for="fechaViaje">Fecha de viaje</label><input id="fechaViaje" type="date" class="form-control" required></div>
+          <div class="col-12 col-sm-6 col-lg-3 d-flex align-items-end"><button id="btnBuscarViaje" type="button" class="btn btn-outline-primary w-100"><i class="bi bi-search"></i> Buscar viaje</button></div>
+          <div class="col-md-8"><label class="form-label" for="viaje">Viaje programado</label><select id="viaje" class="form-select" disabled><option value="">Busque un viaje por origen, destino y fecha</option></select></div>
+          <div class="col-md-12">
+            <div class="d-flex flex-wrap gap-3 mb-3 small">
+              <span><i class="bi bi-square-fill text-success"></i> Disponible</span>
+              <span><i class="bi bi-square-fill text-secondary"></i> Ocupado</span>
+              <span><i class="bi bi-square-fill text-danger"></i> Seleccionado</span>
+            </div>
+            <div class="yl-bus-frame yl-bus-horizontal">
+              <div class="yl-cab"><span>Frente del autobús</span><span>◉ Conductor</span></div>
+              <div id="mapaAsientos" aria-label="Mapa horizontal de asientos disponibles"></div>
+            </div>
+          </div>
+          <div class="col-md-12 d-none" id="cardPasajerosTaquilla"><h6 class="fw-bold"><i class="bi bi-people text-primary me-1"></i>Datos de pasajeros</h6><p class="small text-muted">Ingresa el DNI y los nombres y apellidos de cada pasajero seleccionado.</p><div id="listaPasajerosTaquilla"></div></div>
+          <div class="col-md-6">
+            <label class="form-label" for="metodoPago">Método de pago</label>
+            <select id="metodoPago" class="form-select">
+              <option value="EFECTIVO">Efectivo</option>
+              <option value="TARJETA">Tarjeta</option>
+              <option value="PENDIENTE">Pago Pendiente / App</option>
+            </select>
+          </div>
+
+          <div class="col-md-6 d-none" id="grupoCorreo">
+            <label class="form-label" for="correoCliente">Correo electrónico (para la App)</label>
+            <input id="correoCliente" type="email" class="form-control" placeholder="usuario@correo.com">
+          </div>
+          <div class="col-md-4"><label class="form-label" for="total">Total</label><input id="total" type="number" min="0.01" step="0.01" class="form-control" readonly></div>
+          <div class="col-md-4 d-flex align-items-end"><button id="btnVender" class="btn btn-primary w-100"><i class="bi bi-cash"></i> Registrar venta</button></div>
+        </div>
+      </div>
+    </section>
+    <aside class="col-lg-4">
+      <div class="card border-0 shadow-sm mb-4"><div class="card-header fw-bold">Disponibilidad</div><div class="card-body" id="disponibilidad">Seleccione un viaje.</div></div>
+      <div class="card border-0 shadow-sm"><div class="card-header fw-bold">Operaciones recientes</div><div class="list-group list-group-flush" id="operacionesRecientes"></div></div>
+    </aside>
+  </div>
+  </section>
+  <iframe id="vistaPasajes" class="taquilla-vista taquilla-frame" title="Gestión de pasajes" role="tabpanel" hidden></iframe>
+  <iframe id="vistaEncomiendas" class="taquilla-vista taquilla-frame" title="Gestión de encomiendas" role="tabpanel" hidden></iframe>
+</main>
+<div class="modal fade" id="modalModificarVenta" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow">
+      <form id="formModificarVenta">
+        <div class="modal-header bg-dark text-white">
+          <h5 class="modal-title"><i class="bi bi-arrow-left-right me-2"></i>Modificar pasaje</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div id="resumenVentaModificar" class="alert alert-light border"></div>
+          <div class="row g-3 align-items-end mb-3">
+            <div class="col-12 col-sm-6 col-lg-3">
+              <label for="origenModificar" class="form-label">Lugar de origen</label>
+              <select id="origenModificar" class="form-select" required></select>
+            </div>
+            <div class="col-12 col-sm-6 col-lg-3">
+              <label for="destinoModificar" class="form-label">Lugar de destino</label>
+              <select id="destinoModificar" class="form-select" required></select>
+            </div>
+            <div class="col-12 col-sm-6 col-lg-3">
+              <label for="fechaModificar" class="form-label">Fecha de viaje</label>
+              <input id="fechaModificar" type="date" class="form-control" required>
+            </div>
+            <div class="col-12 col-sm-6 col-lg-3 d-flex align-items-end">
+              <button id="btnBuscarViajeModificar" type="button" class="btn btn-outline-primary w-100">
+                <i class="bi bi-search"></i> Buscar viaje
+              </button>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label for="viajeModificar" class="form-label">Viaje programado</label>
+            <select id="viajeModificar" class="form-select" disabled required>
+              <option value="">Busque por origen, destino y fecha</option>
+            </select>
+          </div>
+          <div class="d-flex flex-wrap gap-3 small mb-2">
+            <span><i class="bi bi-square-fill text-success"></i> Disponible</span>
+            <span><i class="bi bi-square-fill text-secondary"></i> Ocupado</span>
+            <span><i class="bi bi-square-fill text-danger"></i> Seleccionado</span>
+          </div>
+          <div class="yl-bus-frame yl-bus-horizontal">
+            <div class="yl-cab"><span>Frente del autobús</span><span>◉ Conductor</span></div>
+            <div id="mapaAsientosModificar" aria-label="Mapa horizontal para elegir asiento"></div>
+          </div>
+          <div id="disponibilidadModificar" class="small text-muted mt-2">Busque un viaje para ver asientos.</div>
+          <div id="resumenDiferencia" class="alert alert-info mb-3"></div>
+          <div id="grupoMetodoAjuste" class="mb-2 d-none">
+            <label for="metodoAjuste" class="form-label">Método para cobrar o reembolsar la diferencia</label>
+            <select id="metodoAjuste" class="form-select">
+              <option value="">Seleccione un método</option>
+              <option value="EFECTIVO">Efectivo</option>
+              <option value="TARJETA">Tarjeta</option>
+            </select>
+          </div>
+          <div id="errorModificarVenta" class="alert alert-danger d-none mb-0" role="alert"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button id="btnConfirmarModificar" type="submit" class="btn btn-primary">Confirmar cambio</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<!-- Modal de Comprobante / Registro -->
+<div class="modal fade" id="modalComprobante" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div id="modalHeader" class="modal-header bg-success text-white">
+        <h5 class="modal-title" id="lblModalTitulo"><i class="bi bi-check-circle-fill"></i> ¡Registro Exitoso!</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body p-4">
+        <div class="text-center mb-3">
+          <span class="badge bg-secondary fs-6 mb-2">Comprobante Oficial</span>
+          <h4 id="lblComprobanteCodigo" class="fw-bold text-dark font-monospace">-</h4>
+        </div>
+        <hr>
+        <div class="row g-2 text-secondary">
+          <!-- Campo dinámico para Cliente o Remitente -->
+          <div class="col-6" id="lblTituloPersona"><strong>Cliente:</strong></div>
+          <div class="col-6 text-end text-dark fw-semibold" id="lblComprobanteCliente">-</div>
+
+          <!-- Campo dinámico para Asiento o Descripción de Encomienda -->
+          <div class="col-6" id="lblTituloDetalle"><strong>Asiento Asignado:</strong></div>
+          <div class="col-6 text-end text-dark fw-semibold" id="lblComprobanteDetalle">-</div>
+
+          <div class="col-6" id="lblTituloRuta"><strong>Ruta (Origen → Destino):</strong></div>
+          <div class="col-6 text-end text-dark fw-semibold" id="lblComprobanteRuta">-</div>
+
+          <div class="col-6" id="lblTituloFechaHora"><strong>Fecha y Hora:</strong></div>
+          <div class="col-6 text-end text-dark fw-semibold" id="lblComprobanteFechaHora">-</div>
+
+          <div class="col-6" id="lblTituloMetodo"><strong>Método de Pago:</strong></div>
+          <div class="col-6 text-end text-dark fw-semibold" id="lblComprobanteMetodo">-</div>
+
+          <div class="col-6" id="lblTituloTotal"><strong>Monto Total:</strong></div>
+          <div class="col-6 text-end text-success fw-bold fs-5" id="lblComprobanteTotal">S/ 0.00</div>
+        </div>
+      </div>
+      <div class="modal-footer bg-light justify-content-center">
+        <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">Aceptar</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/password-modal.js"></script>
+<script src="/taquilla-account.js"></script>
+<script src="/taquilla.js"></script>
+<script src="/taquilla-panel.js"></script>
+<footer class="yl-footer">YALEMZ · Empresa de Transporte</footer></body>
+</html>

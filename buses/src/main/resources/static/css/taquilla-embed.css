@@ -1,0 +1,17 @@
+body.taquilla-embedded {
+  background: transparent !important;
+  overflow-x: hidden;
+}
+
+body.taquilla-embedded main.container {
+  width: 100%;
+  max-width: none;
+  margin: 0 !important;
+  padding: 0 12px;
+  box-sizing: border-box;
+}
+
+body.taquilla-embedded .yl-heading,
+body.taquilla-embedded .taquilla-return-panel {
+  display: none !important;
+}
